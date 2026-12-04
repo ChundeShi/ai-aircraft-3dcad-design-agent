@@ -18,12 +18,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-PARSER_VERSION = "freecad-model-manifest/v2-extractor-0.4.0-pentacraft-p0"
+PARSER_VERSION = "freecad-model-manifest/v2-extractor-0.5.0-pentacraft-p1"
 DISTANCE_TOLERANCE_MM = 0.02
 INTERFERENCE_TOLERANCE_MM3 = 1e-5
 MAX_CLEARANCE_CANDIDATE_MM = 2.0
 MAX_RELATION_PAIRS = 2000
 MAX_EXACT_RELATION_PAIRS = 50
+
+# PENTACRAFT P1 (patch 2 of 4): clash-matrix evidence.
+# Exact interference/contact matrix over pairs whose bounding boxes overlap or
+# nearly touch. Runs independently of the upstream _relations() candidate
+# analysis (which keeps its own smaller exact-pair budget and stays untouched);
+# the matrix is the authoritative clash evidence consumed by
+# clash_matrix_gate.py together with an intended-contact contract.
+# Any pair that cannot be exactly resolved is recorded with exact=false so the
+# gate can fail closed on unknown coverage instead of guessing.
+MAX_CLASH_MATRIX_PAIRS = 500
 
 # PENTACRAFT P0 (patch 1 of 4): declared-mass support.
 # Densities in g/mm^3, from the programme's registered material baselines
@@ -606,6 +616,83 @@ def _relations(shape_records):
     return relations, False, exact_truncated
 
 
+def _clash_matrix(shape_records):
+    """Exact interference/contact matrix (PENTACRAFT P1).
+
+    Scope: every unordered pair whose bounding boxes overlap (volume > 0) or
+    whose bounding-box gap is within the distance tolerance (face contact).
+    For each in-scope pair the exact minimum distance and boolean-common
+    volume are recorded; unresolved pairs are kept with exact=false so the
+    downstream gate can fail closed. Pairs outside the scope are counted, not
+    listed: a positive bbox gap beyond tolerance cannot touch or interfere.
+    """
+    pairs = []
+    pairs_total = 0
+    pairs_out_of_scope = 0
+    unresolved = 0
+    truncated = False
+    for left_index, left in enumerate(shape_records):
+        for right in shape_records[left_index + 1:]:
+            pairs_total += 1
+            left_record = left["record"]
+            right_record = right["record"]
+            gap = _bbox_gap(left_record["bbox_mm"], right_record["bbox_mm"])
+            overlap = _bbox_overlap_volume(left_record["bbox_mm"], right_record["bbox_mm"])
+            if gap > DISTANCE_TOLERANCE_MM and overlap <= 0.0:
+                pairs_out_of_scope += 1
+                continue
+            if len(pairs) >= MAX_CLASH_MATRIX_PAIRS:
+                truncated = True
+                unresolved += 1
+                continue
+            pair = {
+                "subject_source_id": left_record["source_id"],
+                "object_source_id": right_record["source_id"],
+                "bbox_gap_mm": round(gap, 6),
+                "bbox_overlap_mm3": round(overlap, 9),
+                "exact": False,
+                "interference_volume_mm3": None,
+                "minimum_distance_mm": None,
+                "status": "unresolved",
+            }
+            try:
+                distance, _, _ = left["shape"].distToShape(right["shape"])
+                pair["minimum_distance_mm"] = float(distance)
+                common = left["shape"].common(right["shape"])
+                common_volume = float(common.Volume) if not common.isNull() else 0.0
+                pair["interference_volume_mm3"] = round(common_volume, 9)
+                pair["exact"] = True
+                if common_volume > INTERFERENCE_TOLERANCE_MM3:
+                    pair["status"] = "interference"
+                elif distance <= DISTANCE_TOLERANCE_MM:
+                    pair["status"] = "contact"
+                else:
+                    pair["status"] = "clearance"
+            except Exception as exc:
+                pair["diagnostic"] = f"exact clash check failed: {type(exc).__name__}: {exc}"
+            if not pair["exact"]:
+                unresolved += 1
+            pairs.append(pair)
+    interference_pairs = [
+        pair for pair in pairs
+        if pair["status"] == "interference"
+        and (pair["interference_volume_mm3"] or 0.0) > INTERFERENCE_TOLERANCE_MM3
+    ]
+    contact_pairs = [pair for pair in pairs if pair["status"] == "contact"]
+    return {
+        "pairs_total": pairs_total,
+        "pairs_out_of_scope": pairs_out_of_scope,
+        "pairs_in_scope": len(pairs),
+        "pairs_unresolved": unresolved,
+        "truncated": truncated,
+        "maximum_clash_matrix_pairs": MAX_CLASH_MATRIX_PAIRS,
+        "pairs": pairs,
+        "interference_pairs": interference_pairs,
+        "contact_pairs": contact_pairs,
+    }
+
+
+
 def _bounded_log(value, scale=20.0):
     return min(1.0, math.log1p(max(0.0, float(value))) / scale)
 
@@ -750,6 +837,24 @@ def extract(input_path, output_path):
             if len(values) > 1
         ]
         relations, relations_truncated, exact_relations_truncated = _relations(shape_records)
+        clash_matrix = _clash_matrix(shape_records)
+        if clash_matrix["truncated"]:
+            diagnostics.append(
+                {
+                    "severity": "warning",
+                    "code": "clash-matrix-pair-limit",
+                    "message": f"clash matrix stopped after {MAX_CLASH_MATRIX_PAIRS} in-scope pairs; "
+                    "remaining pairs are unresolved and will fail a clash gate",
+                }
+            )
+        if clash_matrix["pairs_unresolved"]:
+            diagnostics.append(
+                {
+                    "severity": "warning",
+                    "code": "clash-matrix-unresolved-pairs",
+                    "message": f"{clash_matrix['pairs_unresolved']} clash-matrix pair(s) not exactly resolved",
+                }
+            )
         if relations_truncated:
             diagnostics.append(
                 {
@@ -880,6 +985,7 @@ def extract(input_path, output_path):
             "solid_fragments": fragments,
             "repeated_shape_groups": repeated_groups,
             "relation_candidates": relations,
+            "clash_matrix": clash_matrix,
             "structure_hypotheses": hypotheses,
             "geometry_vector": geometry_vector,
             "structure_vector": structure_vector,
@@ -891,6 +997,7 @@ def extract(input_path, output_path):
                 "maximum_clearance_candidate_mm": MAX_CLEARANCE_CANDIDATE_MM,
                 "maximum_relation_pairs": MAX_RELATION_PAIRS,
                 "maximum_exact_relation_pairs": MAX_EXACT_RELATION_PAIRS,
+                "maximum_clash_matrix_pairs": MAX_CLASH_MATRIX_PAIRS,
             },
         }
         source_hash_after = hashlib.sha256(input_path.read_bytes()).hexdigest()

@@ -41,8 +41,14 @@ EXPECTED_SCRIPTS = {
     'analysis_qualification_geometry.py': 'b90dcd35869251ba5b2630890de9db9025b62ed8dec7109d54764d988fff2b88',
     'analysis_runtime_compile.py': '79bde26b71a2b3a23f8806608643f2885ebc78319e9c9c389988c1a8ad8a4b69',
     'analysis_runtime_identity.py': '963c977e3fafb7de8df1947c6d073842a826f8c28b8ab33799d4b76927fd0a90',
+    # PENTACRAFT patch series rebaseline (P0 mass-budget, P1 clash-matrix):
+    # extract_model_manifest.py re-pinned after the declared-mass + clash-matrix
+    # additions; mass_budget_gate.py and clash_matrix_gate.py are programme
+    # additions. See PENTACRAFT.md and the JOURNAL entries for each patch.
+    'clash_matrix_gate.py': '3f7ff5efb911b998284b0ff955695e3f2159aa79026eeb4522a1afbe8df535e1',
     'create_empty_model.py': 'f0bf474d56ff1652786a0e53c168ba83beadc8369af867322d3a4cdaf892a062',
-    'extract_model_manifest.py': 'cc63c6d6a9281259bb238c5c8d118115f3fb99c03b6a3ea09863bbe0ecfb267d',
+    'extract_model_manifest.py': '275545fd7688c66670b38535c31f9a52c9fca18cbe790354c2ac8342d81953f4',
+    'mass_budget_gate.py': 'eaa4d8c7e81f4959af2e7db6e3c5f30bc36ad0a3ed5168b0c4cafa6f879d0a65',
     'normalize_model.py': '295de05c0f86a0fafd69df4911e101e3aaa326be86b999816c8a461f74a39a04',
     'validate_external_step.py': 'f069b4c32b82c3a9016ba95e6dc59ceee4749c0b0501087c2992410d717ec7cd',
     'validate_fastener_interfaces.py': '1defe089214c6ac9a6b89893c05cfcfe6e2576a7b36ee7e737d98e0ababe099b',

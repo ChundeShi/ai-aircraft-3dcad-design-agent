@@ -24,14 +24,14 @@ commits on top of the baseline:
 | Patch | Status | Purpose |
 |---|---|---|
 | P0 mass-budget gate | **implemented** (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; validation-stage FAIL when declared mass exceeds the sizing-registry budget (116 kg ceiling / REDACTED physical margin) |
-| P1 clash-matrix evidence | planned | promote bundled `_bbox_gap`/`_bbox_overlap_volume` to an N×N exact `common().Volume` matrix; undeclared interference fails validation; every intended contact must cite a DEC/AN reference |
+| P1 clash-matrix evidence | **implemented** (extractor `0.5.0-pentacraft-p1` + `clash_matrix_gate.py`; acceptance: 4-part synthetic fixture — interference 12283.696986 mm³ matches the analytic circular-segment value exactly, contact pairs detected at 0 mm, 8 gate scenarios incl. undeclared interference/contact, exceeds-allowance, stale contract, basis-SHA mismatch all fail-closed) | exact `common().Volume`/`distToShape` matrix over bbox-overlapping or near-touching pairs; undeclared interference fails; every intended interface declared in a `ClashContract/v1` file citing a DEC/AN reference; contract bound to the model SHA-256 |
 | P2 TechDraw evidence lane | planned | `resources/freecad/draw_sheet.py` — generate dimensioned TechDraw pages (`DrawViewDimension`/`Annotation`/`Balloon`) from the validated model, bound to the same SHA-256 evidence |
 | P3 product-family config | planned | `pentacraft` product family: part list, material table, fastener contracts, known-answer cases (file-based; no PostgreSQL dependency) |
 
-Patch P1 implementation note: the raw material (`_bbox_gap`,
-`_bbox_overlap_volume`) already exists in
-`src/mechanical_design_agent/resources/freecad/extract_model_manifest.py`;
-the patch adds matrix emission and the intended-contact contract.
+Patch-series baseline note: the upstream script-pin test
+(`tests/test_freecad_packaging.py::EXPECTED_SCRIPTS`) is re-pinned by each
+patch that changes a packaged script (P0/P1 re-pinned `extract_model_manifest.py`
+and added `mass_budget_gate.py`/`clash_matrix_gate.py`).
 
 Deliberately **out of scope**: aerodynamics (handled by a sibling OpenVSP/BEMT
 lane — aero evidence does not fit the SHA-256-bound FCStd evidence model), and
