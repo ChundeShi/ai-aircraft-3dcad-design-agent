@@ -9,11 +9,20 @@ Budget file schema (MassBudget/v1):
 {
   "schema_version": "MassBudget/v1",
   "basis": "sizing-registry@<sha or ref>",
+  "scope": {"description": "...", "source_names": ["MAST", ...]},
   "limits_g": {"overall": 116000, "components": {"DW-104-spar": 2785, ...}},
   "tolerance_g": 1.0
 }
 
+"scope" is structured (DEC-068 §5.5): when it carries "source_names", the
+gate checks that the budget's scope actually intersects the manifest -- a
+budget evaluated against a model with NONE of its scoped source_names is a
+scope mismatch (FAIL with one precise finding instead of a full list of
+"missing component" noise). A string scope (legacy) is descriptive only
+and skipped.
+
 Gate semantics (fail-closed):
+- manifest contains none of budget scope.source_names -> FAIL (scope mismatch)
 - overall declared mass > overall limit            -> FAIL
 - a component whose source_id maps to a budget key
   exceeds its per-component limit                  -> FAIL
@@ -45,6 +54,25 @@ def evaluate(manifest, budget):
     components = declared.get("declared_g_components") or {}
     per_component_limits = limits.get("components") or {}
     findings = []
+
+    # DEC-068 §5.5: structured scope check -- a budget aimed at source_names
+    # that do not appear at all in the manifest is a scope mismatch, not a
+    # budget failure with N missing-component findings.
+    scope = budget.get("scope")
+    if isinstance(scope, dict):
+        scoped_names = scope.get("source_names") or []
+        if scoped_names:
+            present = [n for n in scoped_names if n in components]
+            if not present:
+                return {
+                    "status": "FAIL",
+                    "reason": (
+                        "scope mismatch: budget scopes "
+                        f"{', '.join(scoped_names)} but the manifest contains "
+                        "none of those source_names"
+                    ),
+                    "findings": ["scope mismatch"],
+                }
 
     total = float(declared["declared_g"])
     if total > float(overall_limit):

@@ -88,3 +88,38 @@ see the companion repository [ChundeShi/EE](https://github.com/ChundeShi/EE)
 (white paper v1.1, incl. Axiom 11 Decision Closure). Boundary in force: the
 agent is an execution/evidence lane; sizing, mass ledger and regulatory checks
 remain authoritative in the programme's sizing registry and `verify_chain`.
+
+## DEC-068 §5 correction round (2026-12-04)
+
+Primary-engineer DEC-068 ("programme gates ratified") + Amendment 1 audited the
+gate wiring and the programme budget/contract files. Six corrections assigned to
+the tool lane; all six implemented in this commit:
+
+1. §5.1/§5.2 — primary-engineer guide: corrected commit list, real repo-root
+   paths for gate CLIs, working pytest invocation (PYTHONPATH=src, dep-heavy
+   modules excluded — mcp/psycopg collection errors are pre-existing env gaps).
+2. §5.3 — density-table provenance re-annotated: alloy values are ASM Metals
+   Handbook figures ASSEMBLED by the tool lane (not verbatim registry rows);
+   every declared mass is "DERIVED from ASSIGNED" (gate-delta use only, never a
+   mass record); exact table/page backfill pending.
+3. §5.4 — alias table narrowed: raw-alloy aliases ("6061T6"/"4130"/"7075T6")
+   and over-broad aliases ("TITANIUM", "CFRPQI") removed. programmes models must
+   use the canonical keys (AL6061T6/STEEL4130/AL7075T6/TI6AL4V/CFRPLAMINATE).
+   SparTube and the rotor-group parity baseline were re-keyed accordingly
+   (SparTube REDACTED unchanged; rotor group REDACTED, new sha <pin>).
+4. §5.5 — MassBudget/v1 "scope" upgraded to structured {description,
+   source_names[]}; the gate fails fast with one precise scope-mismatch finding
+   when none of the scoped source_names appear in the manifest (replaces the
+   previous N-missing-components noise). Verified: rotor group still PASS
+   (margin REDACTED), spar-vs-rotor-budget now 1 precise finding.
+5. §5.6 — WIRING-P0-2-P1-2.md amended: wiring commits (a3d4bd8/7276b48)
+   retroactively referenced to DEC-068; future wiring commits must cite the
+   governing DEC in the commit message.
+6. Resource-script pins re-pinned for both edited scripts
+   (test_freecad_packaging.py EXPECTED_SCRIPTS).
+
+Blade limit station rule (Amendment 1 §7.4): BLADE_L/R = REDACTED is a booked
+ceiling, never quotable as available mass; the fold-in DEC draft
+(Mechanical/docs/gates/DRAFT-dec-blade-solid-foldin.md) is the single reopen
+path and awaits primary-engineer signature. gates.env remains a rotor-group
+session-scoped operator file until §7.3(a)/(b) is satisfied.

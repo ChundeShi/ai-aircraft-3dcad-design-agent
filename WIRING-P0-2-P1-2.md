@@ -94,3 +94,13 @@ be flown as-is (safety by schema, not by trust).
   sheets bound into `record_result` evidence lists (same pattern, trivial to add later).
 - No auto-generation of budgets or contracts from the registry inside this repo — the
   registry stays the single knowledge authority; only schemas and hashes cross the boundary.
+
+## Amendment note (2026-12-04, DEC-068 §5.6)
+
+The wiring commits (a3d4bd8, 7276b48) and any future session-wiring commit
+are recorded as governed by DEC-068 ("programme gates ratified") and its
+Amendment 1: budget/contract content authored only by the primary engineer
+from the registry/DEC path (agent may assemble verbatim ledger-row
+proposals); every wiring commit touching gate evaluation semantics must
+reference the governing DEC in its message. This note satisfies that rule
+for a3d4bd8/7276b48 retroactively.

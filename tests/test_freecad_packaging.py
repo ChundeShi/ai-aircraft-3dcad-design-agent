@@ -48,8 +48,11 @@ EXPECTED_SCRIPTS = {
     'clash_matrix_gate.py': '46b7ff224833117372ca69b18b6b0e3e8c1e5dbb5fc231a817d80a9c06e80fac',
     'create_empty_model.py': 'f0bf474d56ff1652786a0e53c168ba83beadc8369af867322d3a4cdaf892a062',
     'draw_sheet.py': '9bdc660b32da4b4e5ea57e801c45d7411b4535dfe5488262b45b7c35994fbc84',
-    'extract_model_manifest.py': '275545fd7688c66670b38535c31f9a52c9fca18cbe790354c2ac8342d81953f4',
-    'mass_budget_gate.py': '6bd0fc61a25d0c68ab909e465a7cd5dc32b82ebff11ecf512c4db7aaa5a6ddbe',
+    # DEC-068 §5.3/§5.4 correction round (2026-12-04): density provenance
+    # annotation + narrowed aliases (extract_model_manifest.py) and the
+    # structured scope check (mass_budget_gate.py) re-pin both scripts.
+    'extract_model_manifest.py': '5e521f6b267d2787c30d9ea8b2126be715f487320e47098459669b3bdab7839c',
+    'mass_budget_gate.py': '582d9d0ba0d1a925046f41e58a0f9006cb4a806f2c2d982a328cdef273e7e7bb',
     'normalize_model.py': '295de05c0f86a0fafd69df4911e101e3aaa326be86b999816c8a461f74a39a04',
     'validate_external_step.py': 'f069b4c32b82c3a9016ba95e6dc59ceee4749c0b0501087c2992410d717ec7cd',
     'validate_fastener_interfaces.py': '1defe089214c6ac9a6b89893c05cfcfe6e2576a7b36ee7e737d98e0ababe099b',

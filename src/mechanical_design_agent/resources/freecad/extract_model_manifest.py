@@ -36,28 +36,36 @@ MAX_EXACT_RELATION_PAIRS = 50
 MAX_CLASH_MATRIX_PAIRS = 500
 
 # PENTACRAFT P0 (patch 1 of 4): declared-mass support.
-# Densities in g/mm^3, from the programme's registered material baselines
-# (sizing registry / mechanic.txt). Sources: ASM Metals Handbook wrought
-# aluminium/chromium-molybdenum steel/alpha-beta titanium values; CFRP 0.00157
-# g/mm^3 is the programme's 60% Vf quasi-isotropic laminate baseline.
+# Densities in g/mm^3. Provenance (DEC-068 Amendment 1 §7.1, 2026-12-04):
+#   - Alloy values (2.70/7.85/2.81/4.43) are ASM Metals Handbook wrought
+#     aluminium / chromium-molybdenum steel / alpha-beta titanium figures,
+#     ASSEMBLED BY THE TOOL LANE, not read verbatim from a registered
+#     programme table. Backfill of an exact table/page citation into
+#     mechanic.txt is pending. Status: ASSIGNED (usable for gate deltas,
+#     NOT citable as a mass record).
+#   - CFRP 0.00157 g/mm^3 is the programme's 60% Vf quasi-isotropic laminate
+#     baseline (ASSIGNED).
+# Basis classification: every declared mass is "DERIVED from ASSIGNED" --
+# fit for relative gate arithmetic against budget lines, never for
+# absolute mass records or registry values.
 # An unknown or unassigned material yields basis "unassigned" and NEVER a
 # fabricated mass. The density table is the only numeric mapping; adding an
 # entry requires the primary engineer's registry/DEC path (see AGENTS.md
 # role split, 2026-12-04).
+# Aliases (DEC-068 Amendment 1 §7.2): only the narrow, unambiguous list
+# below; the "6061T6"/"4130"/"7075T6" raw-alloy aliases and the
+# "TITANIUM"/"CFRPQI" over-broad aliases were REMOVED (2026-12-04) --
+# "TITANIUM" maps many grades and "CFRPQI" describes layup not laminate
+# class, so they are not safe mappings.
 DECLARED_DENSITY_G_MM3 = {
-    "6061T6": 0.00270,
     "AL6061T6": 0.00270,
     "AL6061": 0.00270,
-    "4130": 0.00785,
     "STEEL4130": 0.00785,
-    "7075T6": 0.00281,
     "AL7075T6": 0.00281,
     "AL7075": 0.00281,
     "TI6AL4V": 0.00443,
     "TI6AL4VELI": 0.00443,
-    "TITANIUM": 0.00443,
     "CFRP": 0.00157,
-    "CFRPQI": 0.00157,
     "CFRPLAMINATE": 0.00157,
 }
 
