@@ -35,3 +35,9 @@ def analysis_resources_directory() -> Iterator[Path]:
 def standard_part_provider_config() -> Iterator[Path]:
     with _resource_directory("config") as root:
         yield root / "standard_part_providers.json"
+
+
+@contextmanager
+def product_family_config_root() -> Iterator[Path]:
+    with _resource_directory("config") as root:
+        yield root / "product_families"

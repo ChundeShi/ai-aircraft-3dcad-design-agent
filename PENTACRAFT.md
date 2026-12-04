@@ -26,7 +26,12 @@ commits on top of the baseline:
 | P0 mass-budget gate | **implemented** (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; validation-stage FAIL when declared mass exceeds the sizing-registry budget (116 kg ceiling / REDACTED physical margin) |
 | P1 clash-matrix evidence | **implemented** (extractor `0.5.0-pentacraft-p1` + `clash_matrix_gate.py`; acceptance: 4-part synthetic fixture — interference 12283.696986 mm³ matches the analytic circular-segment value exactly, contact pairs detected at 0 mm, 8 gate scenarios incl. undeclared interference/contact, exceeds-allowance, stale contract, basis-SHA mismatch all fail-closed) | exact `common().Volume`/`distToShape` matrix over bbox-overlapping or near-touching pairs; undeclared interference fails; every intended interface declared in a `ClashContract/v1` file citing a DEC/AN reference; contract bound to the model SHA-256 |
 | P2 TechDraw evidence lane | planned | `resources/freecad/draw_sheet.py` — generate dimensioned TechDraw pages (`DrawViewDimension`/`Annotation`/`Balloon`) from the validated model, bound to the same SHA-256 evidence |
-| P3 product-family config | planned | `pentacraft` product family: part list, material table, fastener contracts, known-answer cases (file-based; no PostgreSQL dependency) |
+
+Wiring note: P0/P1 gates and the P3 family loader are standalone evidence
+tools; wiring them into the design-session validation stage is the primary
+engineer's call (mass/clash work resumption) and is deliberately not done
+here.
+| P3 product-family config | **implemented** (`product_family_file.py` loader + `resources/config/product_families/pentacraft.json`; acceptance: 8 pytest cases — valid/invalid/malformed fail-closed, pentacraft family loads with the 5 registered material keys, parts cite sizing-registry refs only, contracts cite DEC/AN refs only) | file-based family config (no PostgreSQL): identity, registered material baselines, part list with mass-budget pointers (never values), interface contracts citing DEC/AN, known-answer case pointers |
 
 Patch-series baseline note: the upstream script-pin test
 (`tests/test_freecad_packaging.py::EXPECTED_SCRIPTS`) is re-pinned by each

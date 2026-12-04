@@ -1,0 +1,78 @@
+{
+  "schema_version": "ProductFamilyFile/v1",
+  "family_id": "pentacraft",
+  "identity": {
+    "programme": "Pentacraft — single-seat compound five-rotor ultralight (Gen-1 runway takeoff/landing, no hover)",
+    "spec_refs": ["WC-SPEC-001", "DEC-002", "CCAR-91 Chapter O"],
+    "notes": [
+      "Empty-weight ceiling programme-private ceiling regulatory (strict), design point programme-private; physical ceiling programme-private ceiling",
+      "Five-rotor configuration is a Class-2 definitional feature (DEC-002)",
+      "This family file cites programme baselines by reference; it never asserts REGULATED/DERIVED values"
+    ]
+  },
+  "materials": [
+    {"key": "6061T6", "density_g_mm3": 0.0027, "source": "ASM Metals Handbook, wrought aluminium; programme registered baseline"},
+    {"key": "4130", "density_g_mm3": 0.00785, "source": "ASM Metals Handbook, chromium-molybdenum steel; programme registered baseline"},
+    {"key": "7075T6", "density_g_mm3": 0.00281, "source": "ASM Metals Handbook, wrought aluminium; programme registered baseline"},
+    {"key": "TI6AL4V", "density_g_mm3": 0.00443, "source": "ASM Metals Handbook, alpha-beta titanium; programme registered baseline"},
+    {"key": "CFRP", "density_g_mm3": 0.00157, "source": "programme 60% Vf quasi-isotropic laminate baseline (sizing registry)"}
+  ],
+  "parts": [
+    {
+      "part_id": "DW104_SPAR_BLOCK",
+      "description": "Wing spar block (DW-104, released drawing 2026-11-24)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (spar row)"
+    },
+    {
+      "part_id": "MAST",
+      "description": "Main rotor mast, 4130, length REDACTED (option A, 6 mm seat)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (mast row)"
+    },
+    {
+      "part_id": "MAST_SKIRT_BAND",
+      "description": "Mast skirt 240 mm bearing band (DEC-061, AN-107)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (skirt band row; +REDACTED per DEC-061)"
+    },
+    {
+      "part_id": "BLADE_SET",
+      "description": "Main rotor blades: NACA 0024, carbon box spar, 7075-T6 root tongue (DEC-060)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (rotor group row)"
+    },
+    {
+      "part_id": "HUB_FORK",
+      "description": "Rotor hub fork, Ti-6Al-4V integral 120 mm parallel plates (DEC-011 fallback: outboard-trunnion variant)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (hub row)"
+    }
+  ],
+  "interface_contracts": [
+    {
+      "pair": ["MAST", "MAST_SKIRT_BAND"],
+      "reference": "DEC-061",
+      "kind": "intended-contact",
+      "note": "skirt bearing band seats on mast skirt; yield margin REDACTED per AN-107"
+    },
+    {
+      "pair": ["BLADE_SET", "HUB_FORK"],
+      "reference": "DEC-060",
+      "kind": "intended-contact",
+      "note": "blade root tongue clamped in hub fork; bushed drag-pin bores"
+    }
+  ],
+  "known_answer_cases": [
+    {
+      "case_id": "p0-mass-fixture",
+      "reference": "JOURNAL 2026-12-04 P0 entry; commit c5c4739",
+      "location": "programme tmp/p0_fixture (outside repo per no-artifacts rule)"
+    },
+    {
+      "case_id": "p1-clash-fixture",
+      "reference": "JOURNAL 2026-12-04 P1 entry; commit 2d7ac90",
+      "location": "programme tmp/p1_fixture (outside repo per no-artifacts rule)"
+    },
+    {
+      "case_id": "spar-admission-case",
+      "reference": "toolchain/tool_inventory.md five-point admission record (11/11 checks)",
+      "location": "Mechanical/toolchain admission evidence"
+    }
+  ]
+}
