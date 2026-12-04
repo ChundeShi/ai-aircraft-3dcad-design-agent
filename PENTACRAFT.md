@@ -151,3 +151,28 @@ DEC-070 §4 ("若实施 (b) 选择器，本 DEC 的维持禁用范围相应收�
 - Witness (real env + real files): rotor-group-parity-baseline → selector source,
   MassBudget/v1 REDACTED / overall REDACTED (DEC-071 values);
   dw104-spar-pilot → none.
+
+## PASS→confirm positive witness — DEC-070 §4(b) acceptance closed (2026-12-04)
+
+The negative witness proved the wall rejects; the positive witness proves the
+door opens. A witness-only tip-cut blade variant (same build script, beam_len
+3790→REDACTED; declared ≈REDACTED, ~1% under the AN-097 solid REDACTED;
+root clamp pads unchanged so all four DEC-061/AN-075/DEC-060 contact pairs
+remain) was run through the identical in-session chain under a new selector
+mapping `rotor-group-gates-positive-witness` (same budget/contract files):
+
+- START approved → RECORD completed/passed → SELECTION: selector (sha
+  1a3997277f8d after the mapping edit — pin tracked, confirm re-resolves)
+- MASS: **passed** — declared REDACTED vs overall limit REDACTED g
+  (margin REDACTED), 5 components with mass, 0 unassigned, findings empty
+- CLASH: **passed** (4 declared contact pairs present in the matrix)
+- CONFIRM: **confirmed** — model sha 87264e583529ac46…, evidence .md+.png,
+  gate results + manifest + selector hash re-checked at confirm
+
+DEC-070 §4 path (b) is now witnessed in BOTH directions inside real sessions:
+gate_rejected→refused (parity baseline envelope) and PASS→confirmed (limit-
+conforming variant). Honest scope note: this is gate-machinery acceptance, not
+a design claim — the witness model is a tool-lane variant, NOT a design
+proposal; the real blade fold-in (DEC-069) and aircraft roll-up remain
+primary-engineer territory.
+
