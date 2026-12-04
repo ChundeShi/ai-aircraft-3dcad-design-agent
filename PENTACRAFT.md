@@ -23,7 +23,7 @@ commits on top of the baseline:
 
 | Patch | Status | Purpose |
 |---|---|---|
-| P0 mass-budget gate | planned | per-solid material→density table; validation-stage FAIL when declared mass exceeds the sizing-registry budget (116 kg ceiling / REDACTED physical margin) |
+| P0 mass-budget gate | **implemented** (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; validation-stage FAIL when declared mass exceeds the sizing-registry budget (116 kg ceiling / REDACTED physical margin) |
 | P1 clash-matrix evidence | planned | promote bundled `_bbox_gap`/`_bbox_overlap_volume` to an N×N exact `common().Volume` matrix; undeclared interference fails validation; every intended contact must cite a DEC/AN reference |
 | P2 TechDraw evidence lane | planned | `resources/freecad/draw_sheet.py` — generate dimensioned TechDraw pages (`DrawViewDimension`/`Annotation`/`Balloon`) from the validated model, bound to the same SHA-256 evidence |
 | P3 product-family config | planned | `pentacraft` product family: part list, material table, fastener contracts, known-answer cases (file-based; no PostgreSQL dependency) |

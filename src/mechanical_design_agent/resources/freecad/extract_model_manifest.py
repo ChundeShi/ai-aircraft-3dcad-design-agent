@@ -18,12 +18,66 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-PARSER_VERSION = "freecad-model-manifest/v2-extractor-0.3.1"
+PARSER_VERSION = "freecad-model-manifest/v2-extractor-0.4.0-pentacraft-p0"
 DISTANCE_TOLERANCE_MM = 0.02
 INTERFERENCE_TOLERANCE_MM3 = 1e-5
 MAX_CLEARANCE_CANDIDATE_MM = 2.0
 MAX_RELATION_PAIRS = 2000
 MAX_EXACT_RELATION_PAIRS = 50
+
+# PENTACRAFT P0 (patch 1 of 4): declared-mass support.
+# Densities in g/mm^3, from the programme's registered material baselines
+# (sizing registry / mechanic.txt). Sources: ASM Metals Handbook wrought
+# aluminium/chromium-molybdenum steel/alpha-beta titanium values; CFRP 0.00157
+# g/mm^3 is the programme's 60% Vf quasi-isotropic laminate baseline.
+# An unknown or unassigned material yields basis "unassigned" and NEVER a
+# fabricated mass. The density table is the only numeric mapping; adding an
+# entry requires the primary engineer's registry/DEC path (see AGENTS.md
+# role split, 2026-12-04).
+DECLARED_DENSITY_G_MM3 = {
+    "6061T6": 0.00270,
+    "AL6061T6": 0.00270,
+    "AL6061": 0.00270,
+    "4130": 0.00785,
+    "STEEL4130": 0.00785,
+    "7075T6": 0.00281,
+    "AL7075T6": 0.00281,
+    "AL7075": 0.00281,
+    "TI6AL4V": 0.00443,
+    "TI6AL4VELI": 0.00443,
+    "TITANIUM": 0.00443,
+    "CFRP": 0.00157,
+    "CFRPQI": 0.00157,
+    "CFRPLAMINATE": 0.00157,
+}
+
+
+def _material_key(obj):
+    """Material name from object properties, normalized for table lookup."""
+    for name in getattr(obj, "PropertiesList", []):
+        if name.lower() == "material":
+            try:
+                raw = str(getattr(obj, name)).strip().upper()
+                raw = "".join(ch for ch in raw if ch.isalnum())
+                if raw:
+                    return raw
+            except Exception:
+                pass
+    return None
+
+
+def _declared_mass(obj, volume_mm3):
+    """Declared mass in grams from the material property and shape volume.
+
+    Returns (mass_g_or_None, basis, density_or_None) with basis one of:
+      "declared-material" -- material property matched the density table
+      "unassigned"        -- no material property or no table entry
+    """
+    key = _material_key(obj)
+    if key and key in DECLARED_DENSITY_G_MM3:
+        density = DECLARED_DENSITY_G_MM3[key]
+        return volume_mm3 * density, "declared-material", density
+    return None, "unassigned", None
 
 
 def _utc_now():
@@ -344,6 +398,13 @@ def _record_object(obj):
                 pass
     if not has_shape:
         return record, None
+    mass_g, mass_basis, density = _declared_mass(obj, float(shape.Volume))
+    record["declared_mass"] = {
+        "mass_g": round(mass_g, 6) if mass_g is not None else None,
+        "basis": mass_basis,
+        "density_g_mm3": density,
+        "material_key": _material_key(obj),
+    }
     if has_shaped_children:
         bbox = _bbox(shape)
         aggregate_signature = {
@@ -770,6 +831,26 @@ def extract(input_path, output_path):
                 }
             )
         geometry_vector, structure_vector = _vectors(shape_records, relations, source_nodes)
+        declared_mass_total = {
+            "declared_g": 0.0,
+            "declared_g_components": {},
+            "unassigned_count": 0,
+            "unassigned_source_ids": [],
+            "components_with_mass": 0,
+        }
+        for item in shape_records:
+            record = item["record"]
+            mass_block = record.get("declared_mass")
+            if mass_block is None:
+                continue
+            if mass_block["mass_g"] is not None:
+                declared_mass_total["declared_g"] += mass_block["mass_g"]
+                declared_mass_total["components_with_mass"] += 1
+                declared_mass_total["declared_g_components"][record["source_id"]] = round(mass_block["mass_g"], 6)
+            else:
+                declared_mass_total["unassigned_count"] += 1
+                declared_mass_total["unassigned_source_ids"].append(record["source_id"])
+        declared_mass_total["declared_g"] = round(declared_mass_total["declared_g"], 6)
         manifest = {
             "schema_version": "ModelManifest/v2",
             "parser_version": PARSER_VERSION,
@@ -802,6 +883,7 @@ def extract(input_path, output_path):
             "structure_hypotheses": hypotheses,
             "geometry_vector": geometry_vector,
             "structure_vector": structure_vector,
+            "declared_mass": declared_mass_total,
             "diagnostics": diagnostics,
             "limits": {
                 "distance_tolerance_mm": DISTANCE_TOLERANCE_MM,
