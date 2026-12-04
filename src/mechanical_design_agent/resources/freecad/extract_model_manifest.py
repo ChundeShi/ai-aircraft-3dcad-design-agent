@@ -40,8 +40,10 @@ MAX_CLASH_MATRIX_PAIRS = 500
 #   - Alloy values (2.70/7.85/2.81/4.43) are ASM Metals Handbook wrought
 #     aluminium / chromium-molybdenum steel / alpha-beta titanium figures,
 #     ASSEMBLED BY THE TOOL LANE, not read verbatim from a registered
-#     programme table. Backfill of an exact table/page citation into
-#     mechanic.txt is pending. Status: ASSIGNED (usable for gate deltas,
+#     programme table. Provenance recorded in mechanic.txt §6 appendix
+#     (value-level verified 2026-12-04; page-level pinning open; Ti-6Al-4V
+#     spread 4.424-4.47 noted as spread-sensitive at gate level).
+#     Status: ASSIGNED (usable for gate deltas,
 #     NOT citable as a mass record).
 #   - CFRP 0.00157 g/mm^3 is the programme's 60% Vf quasi-isotropic laminate
 #     baseline (ASSIGNED).

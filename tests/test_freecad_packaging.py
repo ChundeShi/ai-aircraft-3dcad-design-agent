@@ -51,7 +51,7 @@ EXPECTED_SCRIPTS = {
     # DEC-068 §5.3/§5.4 correction round (2026-12-04): density provenance
     # annotation + narrowed aliases (extract_model_manifest.py) and the
     # structured scope check (mass_budget_gate.py) re-pin both scripts.
-    'extract_model_manifest.py': '5e521f6b267d2787c30d9ea8b2126be715f487320e47098459669b3bdab7839c',
+    'extract_model_manifest.py': 'e0d31178b87927daa4e994dbceb0305c616ae839ec905602d99327186d352ae1',
     'mass_budget_gate.py': '582d9d0ba0d1a925046f41e58a0f9006cb4a806f2c2d982a328cdef273e7e7bb',
     'normalize_model.py': '295de05c0f86a0fafd69df4911e101e3aaa326be86b999816c8a461f74a39a04',
     'validate_external_step.py': 'f069b4c32b82c3a9016ba95e6dc59ceee4749c0b0501087c2992410d717ec7cd',
