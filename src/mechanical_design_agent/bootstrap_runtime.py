@@ -27,7 +27,6 @@ from .workspace_bootstrap import (
 )
 
 
-@dataclass(frozen=True)
 def _optional_programme_path(env_key: str) -> Path | None:
     """Programme gate input path from the environment (P0-2/P1-2 wiring).
 
@@ -42,6 +41,7 @@ def _optional_programme_path(env_key: str) -> Path | None:
     return Path(raw).expanduser().resolve()
 
 
+@dataclass(frozen=True)
 class BootstrapRuntime:
     cwd: Path
     environ: Mapping[str, str]
