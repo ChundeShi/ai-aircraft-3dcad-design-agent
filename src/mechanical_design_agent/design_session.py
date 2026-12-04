@@ -43,6 +43,7 @@ _KNOWLEDGE_STATUSES = frozenset(
 
 SeedCreator = Callable[[Path], None]
 SourceNormalizer = Callable[[Path, Path], None]
+ManifestExtractor = Callable[[Path, Path], None]
 
 
 def _timestamp() -> str:
@@ -159,11 +160,15 @@ class DesignSessionService:
         *,
         seed_creator: SeedCreator | None = None,
         source_normalizer: SourceNormalizer | None = None,
+        manifest_extractor: ManifestExtractor | None = None,
     ) -> None:
         self.settings = settings
         self.seed_creator = seed_creator or self._create_seed_with_freecad
         self.source_normalizer = (
             source_normalizer or self._normalize_source_with_freecad
+        )
+        self.manifest_extractor = (
+            manifest_extractor or self._extract_manifest_with_freecad
         )
 
     def _create_seed_with_freecad(self, destination: Path) -> None:
@@ -197,6 +202,21 @@ class DesignSessionService:
         if completed.returncode != 0 or not destination.is_file():
             diagnostic = (completed.stderr + "\n" + completed.stdout)[-4000:]
             raise RuntimeError(f"FreeCAD could not normalize the source: {diagnostic}")
+
+    def _extract_manifest_with_freecad(self, model: Path, destination: Path) -> None:
+        with freecad_scripts_directory() as scripts:
+            completed = run_freecad_script(
+                self.settings.freecadcmd,
+                scripts / "extract_model_manifest.py",
+                [model, destination],
+                timeout_seconds=900,
+                expected_sha256=self.settings.freecadcmd_sha256,
+                expected_identity=self.settings.freecadcmd_identity,
+                controlled_directory=destination.parent,
+            )
+        if completed.returncode != 0 or not destination.is_file():
+            diagnostic = (completed.stderr + "\n" + completed.stdout)[-4000:]
+            raise RuntimeError(f"FreeCAD could not extract the model manifest: {diagnostic}")
 
     def _ensure_root(self) -> Path:
         workspace = validate_managed_path(
@@ -678,7 +698,71 @@ class DesignSessionService:
             not path.is_file() or path.stat().st_size <= 0 for path in evidence
         ):
             raise ValueError("final confirmation evidence is incomplete")
+        self._require_gates_passable(root, state)
         return model_read.sha256
+
+    def _require_gates_passable(self, root: Path, state: Mapping[str, Any]) -> None:
+        """P0-2/P1-2 (D1b/D2b/D3): both programme gates must have passed for
+        the confirmed model, and every pinned hash must still hold — a gate
+        failure, a missing configuration, or an edited budget/contract/manifest
+        blocks confirmation. Gates are not re-run here (D3): the recorded
+        results plus hash re-checks are the evidence."""
+        gates = state["validation"].get("programme_gates")
+        if not isinstance(gates, dict) or not gates:
+            raise ValueError("final confirmation requires recorded programme gates")
+        manifest_relative = gates.get("manifest_relative_path")
+        manifest_sha = gates.get("manifest_sha256")
+        if manifest_relative is None:
+            # Nothing was configured at record time; the per-gate checks below
+            # reject the confirmation with the precise reason.
+            pass
+        elif not isinstance(manifest_relative, str) or not isinstance(manifest_sha, str):
+            raise ValueError("programme gates carry no manifest pin")
+        else:
+            manifest_path = self._inside(root, manifest_relative, "gate manifest")
+            if (
+                not manifest_path.is_file()
+                or file_sha256(manifest_path) != manifest_sha
+            ):
+                raise ValueError("gate manifest changed after the recorded validation")
+        for name, label in (
+            ("mass_budget", "mass-budget"),
+            ("clash_matrix", "clash-matrix"),
+        ):
+            gate = gates.get(name)
+            if not isinstance(gate, dict):
+                raise ValueError(f"final confirmation requires the {label} gate")
+            status = gate.get("status")
+            if status == "gate_not_configured":
+                raise ValueError(
+                    f"final confirmation requires a configured {label} gate "
+                    "(a missing programme input is not a pass)"
+                )
+            if status != "passed":
+                raise ValueError(
+                    f"final confirmation requires the {label} gate to pass "
+                    f"(recorded: {status})"
+                )
+            result_relative = gate.get("result_relative_path")
+            result_sha = gate.get("result_sha256")
+            if not isinstance(result_relative, str) or not isinstance(result_sha, str):
+                raise ValueError(f"{label} gate result is not pinned")
+            result_path = self._inside(root, result_relative, f"{label} gate result")
+            if not result_path.is_file() or file_sha256(result_path) != result_sha:
+                raise ValueError(f"{label} gate result changed after the recorded validation")
+            pinned_input_sha = gate.get("input_sha256")
+            settings_input = (
+                self.settings.mass_budget_path
+                if name == "mass_budget"
+                else self.settings.clash_contract_path
+            )
+            if settings_input is None or not isinstance(pinned_input_sha, str):
+                raise ValueError(f"{label} gate lost its programme input configuration")
+            if file_sha256(settings_input) != pinned_input_sha:
+                raise ValueError(
+                    f"{label} programme input changed after the recorded validation; "
+                    "re-record the result"
+                )
 
     def _inside(
         self,
@@ -700,6 +784,125 @@ class DesignSessionService:
         return validate_managed_path(
             candidate, allow_missing_leaf=allow_missing_leaf
         ).path
+
+    @staticmethod
+    def _load_gate_module(script_path: Path, module_name: str) -> Any:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(module_name, script_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"could not load gate module from {script_path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def _run_one_gate(
+        self,
+        root: Path,
+        gate_module: Any,
+        manifest: Mapping[str, Any],
+        *,
+        name: str,
+        input_path: Path | None,
+        result_name: str,
+    ) -> dict[str, Any]:
+        """Run one programme gate (D1b/D2b semantics).
+
+        No configured input  -> "gate_not_configured" (confirm treats as failure)
+        evaluate() PASS      -> "passed"
+        evaluate() FAIL      -> "gate_rejected" (recorded as evidence)
+        """
+        if input_path is None:
+            return {
+                "status": "gate_not_configured",
+                "input_sha256": None,
+                "result_relative_path": None,
+                "result_sha256": None,
+                "findings": [],
+            }
+        input_data = json.loads(input_path.read_text(encoding="utf-8"))
+        result = dict(gate_module.evaluate(manifest, input_data))
+        result["manifest_sha_source"] = (manifest.get("source") or {}).get("sha256")
+        result["gate_input_sha256"] = file_sha256(input_path)
+        result_path = root / "validation" / result_name
+        result_path.write_text(
+            json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        return {
+            "status": "passed" if result.get("status") == "PASS" else "gate_rejected",
+            "input_sha256": file_sha256(input_path),
+            "result_relative_path": result_path.relative_to(root).as_posix(),
+            "result_sha256": file_sha256(result_path),
+            "findings": list(result.get("findings") or []),
+        }
+
+    def _run_programme_gates(
+        self, root: Path, model: Path, model_sha256: str
+    ) -> dict[str, Any]:
+        """P0-2/P1-2 wiring: extract the manifest, run both gates in-process.
+
+        The manifest extractor runs under the freecadcmd trust chain; the two
+        gates are pure JSON evaluators and run in-process. The manifest must
+        pin the exact model hash under the session lock — any mismatch fails
+        the whole record operation. When neither gate input is configured the
+        extraction is skipped entirely (nothing to gate) and both gates record
+        "gate_not_configured"; confirmation still refuses such a session.
+        """
+        not_configured = {
+            "status": "gate_not_configured",
+            "input_sha256": None,
+            "result_relative_path": None,
+            "result_sha256": None,
+            "findings": [],
+        }
+        if (
+            self.settings.mass_budget_path is None
+            and self.settings.clash_contract_path is None
+        ):
+            return {
+                "manifest_relative_path": None,
+                "manifest_sha256": None,
+                "mass_budget": dict(not_configured),
+                "clash_matrix": dict(not_configured),
+            }
+        validation_dir = root / "validation"
+        manifest_path = validation_dir / "manifest.json"
+        self.manifest_extractor(model, manifest_path)
+        manifest_read = read_managed_file(manifest_path)
+        manifest = json.loads(manifest_read.content.decode("utf-8"))
+        source_sha = (manifest.get("source") or {}).get("sha256")
+        if source_sha != model_sha256:
+            raise RuntimeError(
+                "extracted manifest does not pin the recorded model hash"
+            )
+        gates: dict[str, Any] = {
+            "manifest_relative_path": manifest_path.relative_to(root).as_posix(),
+            "manifest_sha256": manifest_read.sha256,
+        }
+        with freecad_scripts_directory() as scripts:
+            mass_gate = self._load_gate_module(
+                scripts / "mass_budget_gate.py", "mass_budget_gate"
+            )
+            clash_gate = self._load_gate_module(
+                scripts / "clash_matrix_gate.py", "clash_matrix_gate"
+            )
+            gates["mass_budget"] = self._run_one_gate(
+                root,
+                mass_gate,
+                manifest,
+                name="mass_budget",
+                input_path=self.settings.mass_budget_path,
+                result_name="mass_budget_result.json",
+            )
+            gates["clash_matrix"] = self._run_one_gate(
+                root,
+                clash_gate,
+                manifest,
+                name="clash_matrix",
+                input_path=self.settings.clash_contract_path,
+                result_name="clash_result.json",
+            )
+        return gates
 
     def record_result(
         self,
@@ -745,6 +948,11 @@ class DesignSessionService:
                 ],
                 "warning": warning,
             }
+            # P0-2/P1-2 (D1b): gates never block recording — failures are
+            # recorded as evidence — but every gate outcome is pinned here and
+            # final confirmation requires both gates to have passed.
+            gates = self._run_programme_gates(root, model, model_read.sha256)
+            state["validation"]["programme_gates"] = gates
             state["final_confirmation"] = {
                 "state": "not_confirmed",
                 "text": None,
@@ -765,6 +973,7 @@ class DesignSessionService:
                 "status": result_status,
                 "working_sha256": model_read.sha256,
                 "validation_status": validation_status,
+                "programme_gates": gates,
                 "warning": warning,
             }
 

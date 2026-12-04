@@ -32,6 +32,14 @@ Wiring note: P0/P1 gates and the P3 family loader are standalone evidence
 tools; wiring them into the design-session validation stage is the primary
 engineer's call (mass/clash work resumption) and is deliberately not done
 here.
+
+**UPDATE 2026-12-04 (later the same day): the wiring IS now implemented.**
+D1–D4 resolved with the recommended options; see WIRING-P0-2-P1-2.md header.
+Configure via `MECH_DESIGN_MASS_BUDGET_PATH` / `MECH_DESIGN_CLASH_CONTRACT_PATH`
+(Absolute paths to a MassBudget/v1 and ClashContract/v1 file). Unconfigured
+gates record `gate_not_configured` and block final confirmation; failures
+record `gate_rejected` as evidence and block confirmation; edits to the
+budget/contract/manifest after recording block confirmation on hash re-check.
 | P3 product-family config | **implemented** (`product_family_file.py` loader + `resources/config/product_families/pentacraft.json`; acceptance: 8 pytest cases — valid/invalid/malformed fail-closed, pentacraft family loads with the 5 registered material keys, parts cite sizing-registry refs only, contracts cite DEC/AN refs only) | file-based family config (no PostgreSQL): identity, registered material baselines, part list with mass-budget pointers (never values), interface contracts citing DEC/AN, known-answer case pointers |
 
 Patch-series baseline note: the upstream script-pin test

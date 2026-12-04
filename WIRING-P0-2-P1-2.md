@@ -1,9 +1,18 @@
 # WIRING-P0-2-P1-2 — Session wiring plan for the P0/P1 gates
 
-**Status**: plan for review — implementation is the primary engineer's call
-(AUDIT-AGENT-PATCHES §5.2 reserved this wiring to DW-106/mass work resumption)
+**Status**: RESOLVED AND IMPLEMENTED 2026-12-04 — D1–D4 adopted with the
+recommended options (D1b soft-record + confirm hard wall, D2b unconfigured =
+not a pass, D3 hash re-check only, D4 registry export). Implementation:
+`_run_programme_gates` / `_run_one_gate` / `_require_gates_passable` in
+`design_session.py`; `mass_budget_path`/`clash_contract_path` on
+`DesignSettings` via `MECH_DESIGN_MASS_BUDGET_PATH` /
+`MECH_DESIGN_CLASH_CONTRACT_PATH`; tests `tests/test_design_session_gates.py`
+(7 cases). When neither gate input is configured the manifest extraction is
+skipped and both gates record `gate_not_configured` — confirmation still
+refuses such a session. See JOURNAL 2026-12-04 wiring entry.
 **Author**: supporting engineer, 2026-12-04
-**Grounding**: all line numbers verified against the vendored tree at `d811bc4`
+**Grounding**: line numbers below were verified against the vendored tree at
+`d811bc4` and guided the implementation; the code is authoritative now.
 
 ## 1. Where the seams are (verified)
 

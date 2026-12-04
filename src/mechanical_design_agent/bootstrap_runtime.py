@@ -28,6 +28,20 @@ from .workspace_bootstrap import (
 
 
 @dataclass(frozen=True)
+def _optional_programme_path(env_key: str) -> Path | None:
+    """Programme gate input path from the environment (P0-2/P1-2 wiring).
+
+    An unset or blank variable means the corresponding gate records
+    "gate_not_configured" and final confirmation treats it as failure. A set
+    variable pointing at a missing file fails the gate at run time
+    (fail-closed); content authority stays with the sizing registry.
+    """
+    raw = os.environ.get(env_key, "").strip()
+    if not raw:
+        return None
+    return Path(raw).expanduser().resolve()
+
+
 class BootstrapRuntime:
     cwd: Path
     environ: Mapping[str, str]
@@ -227,6 +241,12 @@ class BootstrapRuntime:
             freecadcmd_sha256=candidate.sha256,
             freecadcmd_identity=candidate.identity,
             freecadcmd_version=candidate.version,
+            mass_budget_path=_optional_programme_path(
+                "MECH_DESIGN_MASS_BUDGET_PATH"
+            ),
+            clash_contract_path=_optional_programme_path(
+                "MECH_DESIGN_CLASH_CONTRACT_PATH"
+            ),
         )
 
     def design_knowledge_scope(self) -> dict[str, str]:

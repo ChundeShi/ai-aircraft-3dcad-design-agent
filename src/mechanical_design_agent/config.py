@@ -42,6 +42,13 @@ class DesignSettings:
     freecadcmd_sha256: str
     freecadcmd_identity: FileIdentity
     freecadcmd_version: str
+    # Programme gate inputs (PENTACRAFT P0-2/P1-2 wiring). None = gates record
+    # "gate_not_configured", which final confirmation treats as failure — a
+    # missing ledger is not a pass. Content authority stays with the sizing
+    # registry; these paths only consume exported MassBudget/v1 and
+    # ClashContract/v1 files.
+    mass_budget_path: Path | None = None
+    clash_contract_path: Path | None = None
 
 
 @dataclass(frozen=True)

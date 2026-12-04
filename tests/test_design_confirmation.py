@@ -32,6 +32,64 @@ def _fcstd(object_name: str | None = None) -> bytes:
 
 
 def _service(tmp_path: Path) -> DesignSessionService:
+    budget_path = tmp_path / "budget.json"
+    contract_path = tmp_path / "contract.json"
+    budget_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "MassBudget/v1",
+                "basis": "confirmation-fixture",
+                "limits_g": {"overall": 1000.0},
+                "tolerance_g": 1.0,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def seed(destination: Path) -> None:
+        destination.write_bytes(_fcstd())
+
+    def extractor(model: Path, destination: Path) -> None:
+        """Gate fixture: manifest + contract pinned to the current model hash."""
+        source_sha = file_sha256(model)
+        contract_path.write_text(
+            json.dumps(
+                {
+                    "schema_version": "ClashContract/v1",
+                    "basis_sha256": source_sha,
+                    "interference_allowances": [],
+                    "contact_allowances": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        destination.write_text(
+            json.dumps(
+                {
+                    "parser_version": "fixture",
+                    "source": {"sha256": source_sha},
+                    "declared_mass": {
+                        "declared_g": 100.0,
+                        "declared_g_components": {},
+                        "unassigned_source_ids": [],
+                        "components_with_mass": 0,
+                        "unassigned_count": 0,
+                    },
+                    "clash_matrix": {
+                        "pairs_total": 0,
+                        "pairs_in_scope": 0,
+                        "pairs_out_of_scope": 0,
+                        "pairs_unresolved": 0,
+                        "truncated": False,
+                        "pairs": [],
+                        "interference_pairs": [],
+                        "contact_pairs": [],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
     settings = DesignSettings(
         workspace=tmp_path,
         package_root=tmp_path,
@@ -40,12 +98,13 @@ def _service(tmp_path: Path) -> DesignSessionService:
         freecadcmd_sha256="a" * 64,
         freecadcmd_identity=FileIdentity(1, 2),
         freecadcmd_version="1.1.3",
+        mass_budget_path=budget_path,
+        clash_contract_path=contract_path,
     )
 
-    def seed(destination: Path) -> None:
-        destination.write_bytes(_fcstd())
-
-    service = DesignSessionService(settings, seed_creator=seed)
+    service = DesignSessionService(
+        settings, seed_creator=seed, manifest_extractor=extractor
+    )
     service.start(
         design_id="carrier",
         title="Basketball Carrier",
