@@ -93,8 +93,8 @@ def main(argv):
     payload["manifest_sha_source"] = (manifest.get("source") or {}).get("sha256")
     line = _PREFIX + json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     print(line)
-    if len(argv) >= 4:
-        out = Path(argv[3])
+    if len(argv) >= 3:
+        out = Path(argv[2])
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0 if result["status"] == "PASS" else 1

@@ -40,6 +40,29 @@ Configure via `MECH_DESIGN_MASS_BUDGET_PATH` / `MECH_DESIGN_CLASH_CONTRACT_PATH`
 gates record `gate_not_configured` and block final confirmation; failures
 record `gate_rejected` as evidence and block confirmation; edits to the
 budget/contract/manifest after recording block confirmation on hash re-check.
+
+**UPDATE 2026-12-04 (programme inputs live + gate CLI fix).** Real programme
+files authored from the sizing registry (basis
+`sizing-registry@<pin>`, state 2026-12-04) and DEC-060/DEC-061:
+`the programme Mechanical tree/docs/gates/mass_budget_rotor_group.json`
+(rotor-group scope: MAST REDACTED, ROTOR_HEAD_FORK REDACTED,
+MAST_ADAPTER_SKIRT_SEAT REDACTED, BLADE_L/R REDACTED;
+overall = exact sum REDACTED g — margins stay in the ledger) and
+`clash_contract_rotor_group.json` (TEMPLATE with `basis_sha256: null`:
+MAST↔skirt seat per DEC-061, BLADE_L/R↔ROTOR_HEAD_FORK per DEC-060).
+Template→instance binding: the session stamps `basis_sha256` = the manifest's
+model SHA-256 into `validation/clash_contract_instance.json` at record time
+and evaluates against the instance; template and instance hashes are both
+pinned, so intent drift AND evidence drift block confirmation. Gate CLI bug
+fixed (both gates wrote their output file only when given 4+ argv tokens;
+now `MANIFEST INPUT [OUTPUT]` writes at 3) — pins re-pinned. End-to-end
+witness on the real `dw104-spar-pilot/model.FCStd` (sha 0e6d782a2aefb22c…,
+source byte-identical after): manifest extracted under the freecadcmd trust
+chain, both gates ran and failed CLOSED with correct findings — SparTube has
+no Material property assigned (unassigned), budgeted rotor-group components
+absent (scope mismatch, rotor-group FCStd does not exist yet), all 3 contract
+pairs absent from the matrix (stale). Launcher env: source
+`Mechanical/toolchain/gates.env` before starting the agent.
 | P3 product-family config | **implemented** (`product_family_file.py` loader + `resources/config/product_families/pentacraft.json`; acceptance: 8 pytest cases — valid/invalid/malformed fail-closed, pentacraft family loads with the 5 registered material keys, parts cite sizing-registry refs only, contracts cite DEC/AN refs only) | file-based family config (no PostgreSQL): identity, registered material baselines, part list with mass-budget pointers (never values), interface contracts citing DEC/AN, known-answer case pointers |
 
 Patch-series baseline note: the upstream script-pin test

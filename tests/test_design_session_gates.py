@@ -290,6 +290,44 @@ def test_model_edit_after_recording_marks_stale(tmp_path: Path) -> None:
         service.confirm(design_id="gated-carrier", confirmation_text="同意")
 
 
+def test_contract_template_stamped_and_confirm_succeeds(tmp_path: Path) -> None:
+    """basis_sha256: null template -> session stamps an instance bound to the
+    model SHA; gate evaluates against the instance; confirm succeeds; editing
+    the template (programme intent) after recording blocks confirm."""
+    fixture = GateFixture(tmp_path)
+    original_extractor = fixture.extractor
+
+    def template_extractor(model: Path, destination: Path) -> None:
+        original_extractor(model, destination)
+        contract = json.loads(fixture.contract_path.read_text(encoding="utf-8"))
+        contract["basis_sha256"] = None  # template intent, unbound
+        fixture.contract_path.write_text(json.dumps(contract), encoding="utf-8")
+
+    fixture.extractor = template_extractor  # type: ignore[method-assign]
+    service = _service(tmp_path, fixture)
+    _start(service)
+    result = _record(service, tmp_path)
+    clash = result["programme_gates"]["clash_matrix"]
+    assert clash["status"] == "passed"
+    assert clash["contract_instance_relative_path"] == "validation/clash_contract_instance.json"
+    assert clash["contract_instance_sha256"] is not None
+    instance = json.loads(
+        (tmp_path / "designs" / "gated-carrier" / "validation" / "clash_contract_instance.json").read_text()
+    )
+    assert instance["basis_sha256"] == file_sha256(
+        tmp_path / "designs" / "gated-carrier" / "model.FCStd"
+    )
+    assert instance["stamped_from_template_sha256"] == clash["input_sha256"]
+    confirmation = service.confirm(design_id="gated-carrier", confirmation_text="同意")
+    assert confirmation["status"] == "confirmed"
+    # intent drift: template edited after recording -> confirm blocks
+    contract = json.loads(fixture.contract_path.read_text(encoding="utf-8"))
+    contract["notes"] = "edited intent"
+    fixture.contract_path.write_text(json.dumps(contract), encoding="utf-8")
+    with pytest.raises(ValueError, match="clash-matrix programme input changed"):
+        service.confirm(design_id="gated-carrier", confirmation_text="同意")
+
+
 def test_manifest_hash_mismatch_fails_recording(tmp_path: Path) -> None:
     fixture = GateFixture(tmp_path)
 

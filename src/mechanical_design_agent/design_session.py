@@ -750,6 +750,21 @@ class DesignSessionService:
             result_path = self._inside(root, result_relative, f"{label} gate result")
             if not result_path.is_file() or file_sha256(result_path) != result_sha:
                 raise ValueError(f"{label} gate result changed after the recorded validation")
+            instance_relative = gate.get("contract_instance_relative_path")
+            instance_sha = gate.get("contract_instance_sha256")
+            if instance_relative is not None:
+                if not isinstance(instance_sha, str):
+                    raise ValueError(f"{label} contract instance is not pinned")
+                instance_path = self._inside(
+                    root, instance_relative, f"{label} contract instance"
+                )
+                if (
+                    not instance_path.is_file()
+                    or file_sha256(instance_path) != instance_sha
+                ):
+                    raise ValueError(
+                        f"{label} stamped contract instance changed after the recorded validation"
+                    )
             pinned_input_sha = gate.get("input_sha256")
             settings_input = (
                 self.settings.mass_budget_path
@@ -821,7 +836,41 @@ class DesignSessionService:
                 "findings": [],
             }
         input_data = json.loads(input_path.read_text(encoding="utf-8"))
-        result = dict(gate_module.evaluate(manifest, input_data))
+        # Clash contracts are templates: basis_sha256 null means "bind to the
+        # model being validated". The session stamps an instance with the
+        # manifest's model SHA-256 into the session-controlled validation dir
+        # and evaluates against the instance — the template (programme intent,
+        # DEC/AN references) stays untouched, and both hashes are pinned so
+        # confirmation detects intent drift AND evidence drift.
+        instance_relative_path: str | None = None
+        instance_sha256: str | None = None
+        if (
+            name == "clash_matrix"
+            and input_data.get("basis_sha256") is None
+        ):
+            manifest_sha = (manifest.get("source") or {}).get("sha256")
+            if not isinstance(manifest_sha, str):
+                return {
+                    "status": "gate_rejected",
+                    "input_sha256": file_sha256(input_path),
+                    "result_relative_path": None,
+                    "result_sha256": None,
+                    "findings": ["manifest carries no source sha256 to bind the contract to"],
+                }
+            instance_data = dict(input_data)
+            instance_data["basis_sha256"] = manifest_sha
+            instance_data["stamped_from_template_sha256"] = file_sha256(input_path)
+            instance_path = root / "validation" / "clash_contract_instance.json"
+            instance_path.write_text(
+                json.dumps(instance_data, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            instance_relative_path = instance_path.relative_to(root).as_posix()
+            instance_sha256 = file_sha256(instance_path)
+            evaluate_input = instance_data
+        else:
+            evaluate_input = input_data
+        result = dict(gate_module.evaluate(manifest, evaluate_input))
         result["manifest_sha_source"] = (manifest.get("source") or {}).get("sha256")
         result["gate_input_sha256"] = file_sha256(input_path)
         result_path = root / "validation" / result_name
@@ -831,6 +880,8 @@ class DesignSessionService:
         return {
             "status": "passed" if result.get("status") == "PASS" else "gate_rejected",
             "input_sha256": file_sha256(input_path),
+            "contract_instance_relative_path": instance_relative_path,
+            "contract_instance_sha256": instance_sha256,
             "result_relative_path": result_path.relative_to(root).as_posix(),
             "result_sha256": file_sha256(result_path),
             "findings": list(result.get("findings") or []),
