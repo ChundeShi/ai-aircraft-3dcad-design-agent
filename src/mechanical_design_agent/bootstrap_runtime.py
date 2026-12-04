@@ -247,6 +247,9 @@ class BootstrapRuntime:
             clash_contract_path=_optional_programme_path(
                 "MECH_DESIGN_CLASH_CONTRACT_PATH"
             ),
+            gate_selector_path=_optional_programme_path(
+                "MECH_DESIGN_GATE_SELECTOR_PATH"
+            ),
         )
 
     def design_knowledge_scope(self) -> dict[str, str]:

@@ -541,7 +541,7 @@ class DesignSessionService:
         root = self._root_for(design_id, must_exist=True)
         with exclusive_file_lock(root / ".design.lock"):
             state = self._read_state(root)
-            model_sha256 = self._require_confirmable(root, state)
+            model_sha256 = self._require_confirmable(root, state, design_id=design_id)
             existing = state["final_confirmation"]
             if (
                 existing.get("state") == APPROVE
@@ -585,7 +585,7 @@ class DesignSessionService:
         root = self._root_for(design_id, must_exist=True)
         with exclusive_file_lock(root / ".design.lock"):
             state = self._read_state(root)
-            model_sha256 = self._require_confirmable(root, state)
+            model_sha256 = self._require_confirmable(root, state, design_id=design_id)
             if (
                 state["final_confirmation"].get("state") != APPROVE
                 or state["final_confirmation"].get("model_sha256")
@@ -639,7 +639,7 @@ class DesignSessionService:
         root = self._root_for(design_id, must_exist=True)
         with exclusive_file_lock(root / ".design.lock"):
             state = self._read_state(root)
-            current_sha256 = self._require_confirmable(root, state)
+            current_sha256 = self._require_confirmable(root, state, design_id=design_id)
             if current_sha256 != model_sha256:
                 raise ValueError("lesson review model SHA-256 is stale")
             if state["final_confirmation"].get("model_sha256") != current_sha256:
@@ -667,7 +667,7 @@ class DesignSessionService:
             return state
 
     def _require_confirmable(
-        self, root: Path, state: Mapping[str, Any]
+        self, root: Path, state: Mapping[str, Any], *, design_id: str
     ) -> str:
         if state["model_status"] != "completed":
             raise ValueError("final confirmation requires a completed model")
@@ -698,10 +698,12 @@ class DesignSessionService:
             not path.is_file() or path.stat().st_size <= 0 for path in evidence
         ):
             raise ValueError("final confirmation evidence is incomplete")
-        self._require_gates_passable(root, state)
+        self._require_gates_passable(root, state, design_id=design_id)
         return model_read.sha256
 
-    def _require_gates_passable(self, root: Path, state: Mapping[str, Any]) -> None:
+    def _require_gates_passable(
+        self, root: Path, state: Mapping[str, Any], *, design_id: str
+    ) -> None:
         """P0-2/P1-2 (D1b/D2b/D3): both programme gates must have passed for
         the confirmed model, and every pinned hash must still hold — a gate
         failure, a missing configuration, or an edited budget/contract/manifest
@@ -766,10 +768,19 @@ class DesignSessionService:
                         f"{label} stamped contract instance changed after the recorded validation"
                     )
             pinned_input_sha = gate.get("input_sha256")
+            # Re-resolve the effective gate input for this design (explicit
+            # env paths first, then the selector mapping) — with a selector
+            # the settings-level path is None but the resolved path must
+            # still match the hash pinned at record time.
+            resolved = self._resolve_gate_inputs(design_id)
             settings_input = (
-                self.settings.mass_budget_path
-                if name == "mass_budget"
-                else self.settings.clash_contract_path
+                Path(resolved["mass_budget_path"])
+                if resolved["mass_budget_path"]
+                else None
+            ) if name == "mass_budget" else (
+                Path(resolved["clash_contract_path"])
+                if resolved["clash_contract_path"]
+                else None
             )
             if settings_input is None or not isinstance(pinned_input_sha, str):
                 raise ValueError(f"{label} gate lost its programme input configuration")
@@ -778,6 +789,22 @@ class DesignSessionService:
                     f"{label} programme input changed after the recorded validation; "
                     "re-record the result"
                 )
+        # Selector drift: if gates were resolved via a GateSelector/v1 file,
+        # the selector itself is pinned — an edited mapping invalidates the
+        # recorded evidence (intent drift, same class as budget/contract edits).
+        gates_selection = gates.get("gate_selection")
+        if isinstance(gates_selection, dict):
+            selector_sha = gates_selection.get("selector_sha256")
+            selector_path = gates_selection.get("selector_path")
+            if isinstance(selector_sha, str) and isinstance(selector_path, str):
+                # The selector is a programme-level file outside the design
+                # root — no session confinement applies, only the hash pin.
+                selector_file = Path(selector_path)
+                if (
+                    not selector_file.is_file()
+                    or file_sha256(selector_file) != selector_sha
+                ):
+                    raise ValueError("gate selector changed after the recorded validation; re-record the result")
 
     def _inside(
         self,
@@ -887,18 +914,112 @@ class DesignSessionService:
             "findings": list(result.get("findings") or []),
         }
 
+    def _resolve_gate_inputs(self, design_id: str) -> dict[str, Any]:
+        """Per-design gate selection (DEC-070 §4 path (b), GateSelector/v1).
+
+        Resolution order, first match wins:
+          1. explicit settings.mass_budget_path / clash_contract_path
+             (MECH_DESIGN_MASS_BUDGET_PATH / MECH_DESIGN_CLASH_CONTRACT_PATH)
+          2. a GateSelector/v1 mapping whose "design_id" equals this session's
+             design_id exactly
+          3. nothing configured -> gates record "gate_not_configured"
+
+        Fail-closed: a configured selector that is missing, unparsable, wrong
+        schema, or carries duplicate design_ids RAISES — a silently ignored
+        selector would degrade active gates to "not configured" while the
+        operator believes they are on (forbidden by the D2b ruling).
+        Relative mapping paths resolve against the selector file's directory.
+        """
+        selection: dict[str, Any] = {
+            # Paths stored as strings: this block is pinned into design.json
+            # state and must stay JSON-serializable.
+            "mass_budget_path": (
+                str(self.settings.mass_budget_path) if self.settings.mass_budget_path else None
+            ),
+            "clash_contract_path": (
+                str(self.settings.clash_contract_path) if self.settings.clash_contract_path else None
+            ),
+            "selection_source": (
+                "explicit" if (self.settings.mass_budget_path or self.settings.clash_contract_path) else "none"
+            ),
+            "selector_path": None,
+            "selector_sha256": None,
+        }
+        if selection["selection_source"] == "explicit":
+            return selection
+        selector_path = self.settings.gate_selector_path
+        if selector_path is None:
+            return selection
+        if not selector_path.is_file():
+            raise RuntimeError(
+                f"MECH_DESIGN_GATE_SELECTOR_PATH is set but the selector file is missing: {selector_path}"
+            )
+        try:
+            selector = json.loads(selector_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"gate selector file is not valid JSON: {selector_path}") from exc
+        mappings = selector.get("mappings")
+        schema = selector.get("schema_version")
+        if schema != "GateSelector/v1" or not isinstance(mappings, list):
+            raise RuntimeError(
+                f"gate selector must be GateSelector/v1 with a mappings list: {selector_path}"
+            )
+        seen: set[str] = set()
+        for mapping in mappings:
+            if not isinstance(mapping, dict):
+                raise RuntimeError(f"gate selector mapping is not an object: {selector_path}")
+            mapped_id = str(mapping.get("design_id") or "").strip()
+            if not mapped_id or mapped_id in seen:
+                raise RuntimeError(
+                    f"gate selector mapping has a missing or duplicate design_id: {mapped_id or '<empty>'}"
+                )
+            seen.add(mapped_id)
+        if design_id not in seen:
+            return selection
+        for mapping in mappings:
+            if str(mapping.get("design_id") or "").strip() != design_id:
+                continue
+
+            def _mapped_path(key: str) -> Path | None:
+                raw = str(mapping.get(key) or "").strip()
+                if not raw:
+                    return None
+                path = Path(raw).expanduser()
+                if not path.is_absolute():
+                    path = selector_path.parent / path
+                if not path.is_file():
+                    raise RuntimeError(
+                        f"gate selector maps design '{design_id}' {key} to a missing file: {path}"
+                    )
+                return path
+
+            selection["mass_budget_path"] = (
+                str(_mapped_path("mass_budget")) if _mapped_path("mass_budget") else None
+            )
+            selection["clash_contract_path"] = (
+                str(_mapped_path("clash_contract")) if _mapped_path("clash_contract") else None
+            )
+            selection["selection_source"] = "selector"
+            selection["selector_path"] = str(selector_path)
+            selection["selector_sha256"] = file_sha256(selector_path)
+            break
+        return selection
+
     def _run_programme_gates(
-        self, root: Path, model: Path, model_sha256: str
+        self, root: Path, model: Path, model_sha256: str, design_id: str
     ) -> dict[str, Any]:
         """P0-2/P1-2 wiring: extract the manifest, run both gates in-process.
 
         The manifest extractor runs under the freecadcmd trust chain; the two
         gates are pure JSON evaluators and run in-process. The manifest must
         pin the exact model hash under the session lock — any mismatch fails
-        the whole record operation. When neither gate input is configured the
+        the whole record operation. Gate inputs resolve per design
+        (explicit env paths first, then a GateSelector/v1 mapping, see
+        _resolve_gate_inputs). When neither gate input is configured the
         extraction is skipped entirely (nothing to gate) and both gates record
         "gate_not_configured"; confirmation still refuses such a session.
         """
+        selection = self._resolve_gate_inputs(design_id)
         not_configured = {
             "status": "gate_not_configured",
             "input_sha256": None,
@@ -907,15 +1028,22 @@ class DesignSessionService:
             "findings": [],
         }
         if (
-            self.settings.mass_budget_path is None
-            and self.settings.clash_contract_path is None
+            selection["mass_budget_path"] is None
+            and selection["clash_contract_path"] is None
         ):
             return {
                 "manifest_relative_path": None,
                 "manifest_sha256": None,
+                "gate_selection": selection,
                 "mass_budget": dict(not_configured),
                 "clash_matrix": dict(not_configured),
             }
+        budget_path = (
+            Path(selection["mass_budget_path"]) if selection["mass_budget_path"] else None
+        )
+        contract_path = (
+            Path(selection["clash_contract_path"]) if selection["clash_contract_path"] else None
+        )
         validation_dir = root / "validation"
         manifest_path = validation_dir / "manifest.json"
         self.manifest_extractor(model, manifest_path)
@@ -929,6 +1057,7 @@ class DesignSessionService:
         gates: dict[str, Any] = {
             "manifest_relative_path": manifest_path.relative_to(root).as_posix(),
             "manifest_sha256": manifest_read.sha256,
+            "gate_selection": selection,
         }
         with freecad_scripts_directory() as scripts:
             mass_gate = self._load_gate_module(
@@ -942,7 +1071,7 @@ class DesignSessionService:
                 mass_gate,
                 manifest,
                 name="mass_budget",
-                input_path=self.settings.mass_budget_path,
+                input_path=budget_path,
                 result_name="mass_budget_result.json",
             )
             gates["clash_matrix"] = self._run_one_gate(
@@ -950,7 +1079,7 @@ class DesignSessionService:
                 clash_gate,
                 manifest,
                 name="clash_matrix",
-                input_path=self.settings.clash_contract_path,
+                input_path=contract_path,
                 result_name="clash_result.json",
             )
         return gates
@@ -1002,7 +1131,9 @@ class DesignSessionService:
             # P0-2/P1-2 (D1b): gates never block recording — failures are
             # recorded as evidence — but every gate outcome is pinned here and
             # final confirmation requires both gates to have passed.
-            gates = self._run_programme_gates(root, model, model_read.sha256)
+            gates = self._run_programme_gates(
+                root, model, model_read.sha256, design_id=design_id
+            )
             state["validation"]["programme_gates"] = gates
             state["final_confirmation"] = {
                 "state": "not_confirmed",

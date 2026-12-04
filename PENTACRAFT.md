@@ -123,3 +123,31 @@ ceiling, never quotable as available mass; the fold-in DEC draft
 (Mechanical/docs/gates/DRAFT-dec-blade-solid-foldin.md) is the single reopen
 path and awaits primary-engineer signature. gates.env remains a rotor-group
 session-scoped operator file until §7.3(a)/(b) is satisfied.
+
+## GateSelector/v1 — per-design budget selection (2026-12-04, DEC-070 §4 path (b))
+
+Governor-authorized implementation of the per-design gate selector anticipated by
+DEC-070 §4 ("若实施 (b) 选择器，本 DEC 的维持禁用范围相应收窄至无预算映射的会话"):
+
+- `design_session.py`: `_resolve_gate_inputs(design_id)` — resolution order
+  explicit env paths > GateSelector/v1 exact design_id match > none. A configured
+  selector that is missing/unparsable/wrong-schema/duplicate-design_id RAISES on
+  record (fail-closed; a silently ignored selector would degrade active gates to
+  gate_not_configured — forbidden by the D2b ruling). The resolved selection block
+  (source, selector path + sha256, resolved file paths) is pinned into
+  validation.programme_gates as evidence. Confirm re-resolves and re-checks: gate
+  input file hash AND selector file hash — editing the selector (mapping drift)
+  invalidates recorded validation, same evidence class as budget/contract edits.
+- `config.py`/`bootstrap_runtime.py`: MECH_DESIGN_GATE_SELECTOR_PATH setting.
+- Programme file: Mechanical/docs/gates/gate_selector.json (no numbers — pointers
+  only; content authority per DEC-068 §5). gates.env now exports ONLY the selector
+  env var: rotor-group-parity-baseline resolves via mapping; every other session
+  honestly records gate_not_configured. Explicit budget/contract env paths remain
+  supported but are single-session overrides (global explicit would force one
+  budget onto every session).
+- Tests: 5 new selector cases (match/pass, no-match/not-configured + confirm
+  refusal, explicit precedence, malformed selector raises, missing mapped file
+  raises); suites 29 passed / 1 skipped.
+- Witness (real env + real files): rotor-group-parity-baseline → selector source,
+  MassBudget/v1 REDACTED / overall REDACTED (DEC-071 values);
+  dw104-spar-pilot → none.

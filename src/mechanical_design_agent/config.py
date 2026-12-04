@@ -49,6 +49,12 @@ class DesignSettings:
     # ClashContract/v1 files.
     mass_budget_path: Path | None = None
     clash_contract_path: Path | None = None
+    # Per-design gate selector (DEC-070 §4 path (b)): a GateSelector/v1 file
+    # mapping design_id -> MassBudget/ClashContract paths. Explicit
+    # MECH_DESIGN_MASS_BUDGET_PATH / MECH_DESIGN_CLASH_CONTRACT_PATH take
+    # precedence over a selector match for every session; a configured but
+    # malformed selector fails hard (never silently unconfigured).
+    gate_selector_path: Path | None = None
 
 
 @dataclass(frozen=True)

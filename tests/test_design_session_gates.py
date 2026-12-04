@@ -104,7 +104,12 @@ class GateFixture:
         )
 
 
-def _service(tmp_path: Path, fixture: GateFixture | None) -> DesignSessionService:
+def _service(
+    tmp_path: Path,
+    fixture: GateFixture | None,
+    selector_path: Path | None = None,
+    explicit_gate_paths: bool = True,
+) -> DesignSessionService:
     def seed(destination: Path) -> None:
         destination.write_bytes(_fcstd())
 
@@ -119,8 +124,9 @@ def _service(tmp_path: Path, fixture: GateFixture | None) -> DesignSessionServic
         freecadcmd_sha256="a" * 64,
         freecadcmd_identity=FileIdentity(1, 2),
         freecadcmd_version="1.1.3",
-        mass_budget_path=fixture.budget_path if fixture else None,
-        clash_contract_path=fixture.contract_path if fixture else None,
+        mass_budget_path=fixture.budget_path if (fixture and explicit_gate_paths) else None,
+        clash_contract_path=fixture.contract_path if (fixture and explicit_gate_paths) else None,
+        gate_selector_path=selector_path,
     )
     return DesignSessionService(settings, seed_creator=seed, **kwargs)  # type: ignore[arg-type]
 
@@ -351,4 +357,126 @@ def test_manifest_hash_mismatch_fails_recording(tmp_path: Path) -> None:
     )
     _start(service)
     with pytest.raises(RuntimeError, match="does not pin the recorded model hash"):
+        _record(service, tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# DEC-070 §4 path (b): per-design gate selection (GateSelector/v1)
+# ---------------------------------------------------------------------------
+
+def _selector(tmp_path: Path, mappings: list[dict[str, object]]) -> Path:
+    path = tmp_path / "gate_selector.json"
+    path.write_text(
+        json.dumps({"schema_version": "GateSelector/v1", "mappings": mappings}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_selector_resolves_gates_for_matched_design(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    # The contract mapping target must exist at resolution time (resolution
+    # happens before the extractor runs); the extractor then pins it.
+    fixture.contract_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "ClashContract/v1",
+                "basis_sha256": None,
+                "interference_allowances": [],
+                "contact_allowances": [],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    selector = _selector(
+        tmp_path,
+        [
+            {
+                "design_id": "gated-carrier",
+                "mass_budget": str(fixture.budget_path),
+                "clash_contract": str(fixture.contract_path),
+            }
+        ],
+    )
+    service = _service(tmp_path, fixture, selector_path=selector, explicit_gate_paths=False)
+    _start(service)
+    result = _record(service, tmp_path)
+    gates = result["programme_gates"]
+    assert gates["mass_budget"]["status"] == "passed"
+    assert gates["clash_matrix"]["status"] == "passed"
+    selection = gates["gate_selection"]
+    assert selection["selection_source"] == "selector"
+    assert selection["selector_sha256"] == file_sha256(selector)
+    assert selection["mass_budget_path"] == str(fixture.budget_path)
+    service.confirm(design_id="gated-carrier", confirmation_text="同意")
+
+
+def test_selector_without_matching_design_records_not_configured(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    selector = _selector(
+        tmp_path,
+        [
+            {
+                "design_id": "some-other-design",
+                "mass_budget": str(fixture.budget_path),
+                "clash_contract": str(fixture.contract_path),
+            }
+        ],
+    )
+    service = _service(tmp_path, fixture, selector_path=selector, explicit_gate_paths=False)
+    _start(service)
+    result = _record(service, tmp_path)
+    gates = result["programme_gates"]
+    assert gates["mass_budget"]["status"] == "gate_not_configured"
+    assert gates["clash_matrix"]["status"] == "gate_not_configured"
+    assert gates["gate_selection"]["selection_source"] == "none"
+    with pytest.raises(ValueError, match="configured mass-budget gate"):
+        service.confirm(design_id="gated-carrier", confirmation_text="同意")
+
+
+def test_explicit_paths_take_precedence_over_selector(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    selector = _selector(
+        tmp_path,
+        [
+            {
+                "design_id": "gated-carrier",
+                "mass_budget": str(tmp_path / "unused-budget.json"),
+                "clash_contract": str(tmp_path / "unused-contract.json"),
+            }
+        ],
+    )
+    service = _service(tmp_path, fixture, selector_path=selector)
+    _start(service)
+    result = _record(service, tmp_path)
+    assert result["programme_gates"]["gate_selection"]["selection_source"] == "explicit"
+    assert result["programme_gates"]["mass_budget"]["status"] == "passed"
+
+
+def test_malformed_selector_fails_the_record(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    selector = tmp_path / "gate_selector.json"
+    selector.write_text("{not json", encoding="utf-8")
+    service = _service(tmp_path, fixture, selector_path=selector, explicit_gate_paths=False)
+    _start(service)
+    with pytest.raises(RuntimeError, match="not valid JSON"):
+        _record(service, tmp_path)
+
+
+def test_selector_missing_mapped_file_fails_the_record(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    selector = _selector(
+        tmp_path,
+        [
+            {
+                "design_id": "gated-carrier",
+                "mass_budget": str(tmp_path / "does-not-exist.json"),
+            }
+        ],
+    )
+    service = _service(tmp_path, fixture, selector_path=selector, explicit_gate_paths=False)
+    _start(service)
+    with pytest.raises(RuntimeError, match="missing file"):
         _record(service, tmp_path)
