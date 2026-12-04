@@ -5,8 +5,9 @@ Aircraft-engineering fork of
 (v0.8.1, upstream commit `06cc0d6`, Apache-2.0).
 
 This repository carries the deterministic FreeCAD design agent as used by the
-**Pentacraft** 1-seater ultralight programme (116 kg regulatory empty-weight
-ceiling, CCAR-91 Chapter O), with programme-specific adaptations layered on top
+**Pentacraft** 1-seater ultralight programme, with two separate empty-weight ceilings: **programme-private ceiling regulatory** (CCAR-91 Ch. O;
+REDACTED empty, REDACTED spare) and **programme-private ceiling physical** (REDACTED
+empty, REDACTED spare). Programme-specific adaptations are layered on top
 of unmodified upstream code.
 
 ## Relationship to upstream
@@ -23,8 +24,8 @@ commits on top of the baseline:
 
 | Patch | Status | Purpose |
 |---|---|---|
-| P0 mass-budget gate | **implemented** (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; validation-stage FAIL when declared mass exceeds the sizing-registry budget (116 kg ceiling / REDACTED physical margin) |
-| P1 clash-matrix evidence | **implemented** (extractor `0.5.0-pentacraft-p1` + `clash_matrix_gate.py`; acceptance: 4-part synthetic fixture — interference 12283.696986 mm³ matches the analytic circular-segment value exactly, contact pairs detected at 0 mm, 8 gate scenarios incl. undeclared interference/contact, exceeds-allowance, stale contract, basis-SHA mismatch all fail-closed) | exact `common().Volume`/`distToShape` matrix over bbox-overlapping or near-touching pairs; undeclared interference fails; every intended interface declared in a `ClashContract/v1` file citing a DEC/AN reference; contract bound to the model SHA-256 |
+| P0 mass-budget gate | **implemented, unwitnessed** -- the only acceptance harness is `tmp/p0_fixture/` (untracked, no repo test, no `runtime-patches/` file); see `docs/audit/ADOPT-AGENT-PATCHES-2026-12-04.md` -- (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; per-component FAIL against the sizing-registry budget. `overall` is the sum of the assessed component budgets, NOT a whole-aircraft ceiling -- the REDACTED spare belongs to the programme-private ceiling physical ceiling, the REDACTED spare to the programme-private ceiling regulatory one |
+| P1 clash-matrix evidence | **implemented, unwitnessed** -- same gap as P0: synthetic 4-part fixture only, no repo test, no patch file -- (extractor `0.5.0-pentacraft-p1` + `clash_matrix_gate.py`; acceptance: 4-part synthetic fixture — interference 12283.696986 mm³ matches the analytic circular-segment value exactly, contact pairs detected at 0 mm, 8 gate scenarios incl. undeclared interference/contact, exceeds-allowance, stale contract, basis-SHA mismatch all fail-closed) | exact `common().Volume`/`distToShape` matrix over bbox-overlapping or near-touching pairs; undeclared interference fails; every intended interface declared in a `ClashContract/v1` file citing a DEC/AN reference; contract bound to the model SHA-256 |
 | P2 TechDraw evidence lane | planned | `resources/freecad/draw_sheet.py` — generate dimensioned TechDraw pages (`DrawViewDimension`/`Annotation`/`Balloon`) from the validated model, bound to the same SHA-256 evidence |
 
 Wiring note: P0/P1 gates and the P3 family loader are standalone evidence
