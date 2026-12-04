@@ -149,7 +149,10 @@ DEC-070 §4 ("若实施 (b) 选择器，本 DEC 的维持禁用范围相应收�
   refusal, explicit precedence, malformed selector raises, missing mapped file
   raises); suites 29 passed / 1 skipped.
 - Witness (real env + real files): rotor-group-parity-baseline → selector source,
-  MassBudget/v1 REDACTED / overall REDACTED (DEC-071 values);
+  MassBudget/v1 REDACTED / overall REDACTED (DEC-071 values —
+  the blade fold-in DEC, renumbered from DEC-069 after a numbering collision
+  with the Chief Engineer's DEC-069 mass-record-of-record; see programme
+  JOURNAL 2026-12-04);
   dw104-spar-pilot → none.
 
 ## PASS→confirm positive witness — DEC-070 §4(b) acceptance closed (2026-12-04)
@@ -173,6 +176,6 @@ DEC-070 §4 path (b) is now witnessed in BOTH directions inside real sessions:
 gate_rejected→refused (parity baseline envelope) and PASS→confirmed (limit-
 conforming variant). Honest scope note: this is gate-machinery acceptance, not
 a design claim — the witness model is a tool-lane variant, NOT a design
-proposal; the real blade fold-in (DEC-069) and aircraft roll-up remain
+proposal; the real blade fold-in (DEC-071, ex-DEC-069) and aircraft roll-up remain
 primary-engineer territory.
 
