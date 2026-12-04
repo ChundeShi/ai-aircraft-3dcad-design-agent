@@ -47,6 +47,7 @@ EXPECTED_SCRIPTS = {
     # additions. See PENTACRAFT.md and the JOURNAL entries for each patch.
     'clash_matrix_gate.py': '3f7ff5efb911b998284b0ff955695e3f2159aa79026eeb4522a1afbe8df535e1',
     'create_empty_model.py': 'f0bf474d56ff1652786a0e53c168ba83beadc8369af867322d3a4cdaf892a062',
+    'draw_sheet.py': '9bdc660b32da4b4e5ea57e801c45d7411b4535dfe5488262b45b7c35994fbc84',
     'extract_model_manifest.py': '275545fd7688c66670b38535c31f9a52c9fca18cbe790354c2ac8342d81953f4',
     'mass_budget_gate.py': 'eaa4d8c7e81f4959af2e7db6e3c5f30bc36ad0a3ed5168b0c4cafa6f879d0a65',
     'normalize_model.py': '295de05c0f86a0fafd69df4911e101e3aaa326be86b999816c8a461f74a39a04',
