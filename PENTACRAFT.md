@@ -5,9 +5,10 @@ Aircraft-engineering fork of
 (v0.8.1, upstream commit `06cc0d6`, Apache-2.0).
 
 This repository carries the deterministic FreeCAD design agent as used by the
-**Pentacraft** 1-seater ultralight programme, with two separate empty-weight ceilings: **programme-private ceiling regulatory** (CCAR-91 Ch. O;
-REDACTED empty, REDACTED spare) and **programme-private ceiling physical** (REDACTED
-empty, REDACTED spare). Programme-specific adaptations are layered on top
+**Pentacraft** 1-seater ultralight programme. Programme mass ceilings, budgets
+and all design values are **private by policy** — they live in the programme's
+local sizing registry and decision log and are never published in this public
+tool repository. Programme-specific adaptations are layered on top
 of unmodified upstream code.
 
 ## Relationship to upstream
@@ -24,7 +25,7 @@ commits on top of the baseline:
 
 | Patch | Status | Purpose |
 |---|---|---|
-| P0 mass-budget gate | **implemented, unwitnessed** -- the only acceptance harness is `tmp/p0_fixture/` (untracked, no repo test, no `runtime-patches/` file); see `docs/audit/ADOPT-AGENT-PATCHES-2026-12-04.md` -- (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; per-component FAIL against the sizing-registry budget. `overall` is the sum of the assessed component budgets, NOT a whole-aircraft ceiling -- the REDACTED spare belongs to the programme-private ceiling physical ceiling, the REDACTED spare to the programme-private ceiling regulatory one |
+| P0 mass-budget gate | **implemented, unwitnessed** -- the only acceptance harness is `tmp/p0_fixture/` (untracked, no repo test, no `runtime-patches/` file); see `docs/audit/ADOPT-AGENT-PATCHES-2026-12-04.md` -- (extractor `0.4.0-pentacraft-p0` + `mass_budget_gate.py`; acceptance: synthetic FCStd, per-solid masses match analytic values, gate fail-closed on unassigned materials) | per-solid material→density table; per-component FAIL against the sizing-registry budget. `overall` is the sum of the assessed component budgets, NOT a whole-aircraft ceiling -- the spare margins belong to the two programme-private (physical / regulatory) ceilings |
 | P1 clash-matrix evidence | **implemented, unwitnessed** -- same gap as P0: synthetic 4-part fixture only, no repo test, no patch file -- (extractor `0.5.0-pentacraft-p1` + `clash_matrix_gate.py`; acceptance: 4-part synthetic fixture — interference 12283.696986 mm³ matches the analytic circular-segment value exactly, contact pairs detected at 0 mm, 8 gate scenarios incl. undeclared interference/contact, exceeds-allowance, stale contract, basis-SHA mismatch all fail-closed) | exact `common().Volume`/`distToShape` matrix over bbox-overlapping or near-touching pairs; undeclared interference fails; every intended interface declared in a `ClashContract/v1` file citing a DEC/AN reference; contract bound to the model SHA-256 |
 | P2 TechDraw evidence lane | **implemented** (`resources/freecad/draw_sheet.py`; acceptance: 6 scenarios — true-PASS dims measure 100/50/100 exactly and survive reopen, Edge99 out-of-range reference caught via getEdgeByIndex (TechDraw would silently measure 0.0), basis mismatch, no-dimensions, output==source all FAIL; source FCStd byte-identical after generation) | native TechDraw pages: DrawViewPart views, DrawViewDimension objects live-linked to view geometry (getRawValue, no static text), annotations, balloons; DrawingSpec/v1 → DrawingEvidence/v1 bound to model SHA-256; source opened read-only, sheet saveAs'd to a new self-contained FCStd |
 
@@ -43,11 +44,11 @@ budget/contract/manifest after recording block confirmation on hash re-check.
 
 **UPDATE 2026-12-04 (programme inputs live + gate CLI fix).** Real programme
 files authored from the sizing registry (basis
-`sizing-registry@<pin>`, state 2026-12-04) and DEC-060/DEC-061:
-`the programme Mechanical tree/docs/gates/mass_budget_rotor_group.json`
-(rotor-group scope: MAST REDACTED, ROTOR_HEAD_FORK REDACTED,
-MAST_ADAPTER_SKIRT_SEAT REDACTED, BLADE_L/R REDACTED;
-overall = exact sum REDACTED g — margins stay in the ledger) and
+`sizing-registry@<pin>`, state 2026-12-04; value details programme-private) and DEC-060/DEC-061:
+the programme workspace's `Mechanical/docs/gates/` directory holds
+`mass_budget_rotor_group.json` (rotor-group scope: MAST, ROTOR_HEAD_FORK,
+MAST_ADAPTER_SKIRT_SEAT, BLADE_L/R — per-component limits are
+programme-private; overall = exact component sum — margins stay in the ledger) and
 `clash_contract_rotor_group.json` (TEMPLATE with `basis_sha256: null`:
 MAST↔skirt seat per DEC-061, BLADE_L/R↔ROTOR_HEAD_FORK per DEC-060).
 Template→instance binding: the session stamps `basis_sha256` = the manifest's
@@ -106,21 +107,22 @@ the tool lane; all six implemented in this commit:
    and over-broad aliases ("TITANIUM", "CFRPQI") removed. programmes models must
    use the canonical keys (AL6061T6/STEEL4130/AL7075T6/TI6AL4V/CFRPLAMINATE).
    SparTube and the rotor-group parity baseline were re-keyed accordingly
-   (SparTube REDACTED unchanged; rotor group REDACTED, new sha <pin>).
+   (SparTube limit unchanged; rotor group re-summed, new sha <pin>).
 4. §5.5 — MassBudget/v1 "scope" upgraded to structured {description,
    source_names[]}; the gate fails fast with one precise scope-mismatch finding
    when none of the scoped source_names appear in the manifest (replaces the
    previous N-missing-components noise). Verified: rotor group still PASS
-   (margin REDACTED), spar-vs-rotor-budget now 1 precise finding.
+   (programme-private margin), spar-vs-rotor-budget now 1 precise finding.
 5. §5.6 — WIRING-P0-2-P1-2.md amended: wiring commits (a3d4bd8/7276b48)
    retroactively referenced to DEC-068; future wiring commits must cite the
    governing DEC in the commit message.
 6. Resource-script pins re-pinned for both edited scripts
    (test_freecad_packaging.py EXPECTED_SCRIPTS).
 
-Blade limit station rule (Amendment 1 §7.4): BLADE_L/R = REDACTED is a booked
+Blade limit station rule (Amendment 1 §7.4): the BLADE_L/R booked ceiling
+(value programme-private) is a booked
 ceiling, never quotable as available mass; the fold-in DEC draft
-(Mechanical/docs/gates/DRAFT-dec-blade-solid-foldin.md) is the single reopen
+(the programme gates directory's DRAFT-dec-blade-solid-foldin.md) is the single reopen
 path and awaits primary-engineer signature. gates.env remains a rotor-group
 session-scoped operator file until §7.3(a)/(b) is satisfied.
 
@@ -149,7 +151,8 @@ DEC-070 §4 ("若实施 (b) 选择器，本 DEC 的维持禁用范围相应收�
   refusal, explicit precedence, malformed selector raises, missing mapped file
   raises); suites 29 passed / 1 skipped.
 - Witness (real env + real files): rotor-group-parity-baseline → selector source,
-  MassBudget/v1 REDACTED / overall REDACTED (DEC-071 values —
+  MassBudget/v1 BLADE / overall limits per the DEC-071 folded-in values
+  (values programme-private —
   the blade fold-in DEC, renumbered from DEC-069 after a numbering collision
   with the Chief Engineer's DEC-069 mass-record-of-record; see programme
   JOURNAL 2026-12-04);
@@ -159,15 +162,16 @@ DEC-070 §4 ("若实施 (b) 选择器，本 DEC 的维持禁用范围相应收�
 
 The negative witness proved the wall rejects; the positive witness proves the
 door opens. A witness-only tip-cut blade variant (same build script, beam_len
-3790→REDACTED; declared ≈REDACTED, ~1% under the AN-097 solid REDACTED;
+tip-cut only (shortened beam); declared blade mass ~1% under the AN-097 solid
+value (values programme-private);
 root clamp pads unchanged so all four DEC-061/AN-075/DEC-060 contact pairs
 remain) was run through the identical in-session chain under a new selector
 mapping `rotor-group-gates-positive-witness` (same budget/contract files):
 
 - START approved → RECORD completed/passed → SELECTION: selector (sha
   1a3997277f8d after the mapping edit — pin tracked, confirm re-resolves)
-- MASS: **passed** — declared REDACTED vs overall limit REDACTED g
-  (margin REDACTED), 5 components with mass, 0 unassigned, findings empty
+- MASS: **passed** — declared overall under the DEC-071 limit
+  (programme-private values), 5 components with mass, 0 unassigned, findings empty
 - CLASH: **passed** (4 declared contact pairs present in the matrix)
 - CONFIRM: **confirmed** — model sha 87264e583529ac46…, evidence .md+.png,
   gate results + manifest + selector hash re-checked at confirm

@@ -5,7 +5,7 @@
     "programme": "Pentacraft — single-seat compound five-rotor ultralight (Gen-1 runway takeoff/landing, no hover)",
     "spec_refs": ["WC-SPEC-001", "DEC-002", "CCAR-91 Chapter O"],
     "notes": [
-      "Empty-weight ceiling programme-private ceiling regulatory (strict), design point programme-private; physical ceiling programme-private ceiling",
+      "Empty-weight ceilings are programme-private values held in the programme's local sizing registry (never published here)",
       "Five-rotor configuration is a Class-2 definitional feature (DEC-002)",
       "This family file cites programme baselines by reference; it never asserts REGULATED/DERIVED values"
     ]
@@ -25,13 +25,13 @@
     },
     {
       "part_id": "MAST",
-      "description": "Main rotor mast, 4130, length REDACTED (option A, 6 mm seat)",
+      "description": "Main rotor mast, 4130, length per sizing registry (option A, 6 mm seat)",
       "mass_budget_ref": "sizing_registry:programme sizing registry (mast row)"
     },
     {
       "part_id": "MAST_SKIRT_BAND",
-      "description": "Mast skirt 240 mm bearing band (DEC-061, AN-107)",
-      "mass_budget_ref": "sizing_registry:programme sizing registry (skirt band row; +REDACTED per DEC-061)"
+      "description": "Mast skirt bearing band, length per DEC-061 (AN-107)",
+      "mass_budget_ref": "sizing_registry:programme sizing registry (skirt band row)"
     },
     {
       "part_id": "BLADE_SET",
@@ -40,7 +40,7 @@
     },
     {
       "part_id": "HUB_FORK",
-      "description": "Rotor hub fork, Ti-6Al-4V integral 120 mm parallel plates (DEC-011 fallback: outboard-trunnion variant)",
+      "description": "Rotor hub fork, Ti-6Al-4V integral parallel plates (DEC-011 fallback: outboard-trunnion variant)",
       "mass_budget_ref": "sizing_registry:programme sizing registry (hub row)"
     }
   ],
@@ -49,7 +49,7 @@
       "pair": ["MAST", "MAST_SKIRT_BAND"],
       "reference": "DEC-061",
       "kind": "intended-contact",
-      "note": "skirt bearing band seats on mast skirt; yield margin REDACTED per AN-107"
+      "note": "skirt bearing band seats on mast skirt; positive yield margin per AN-107"
     },
     {
       "pair": ["BLADE_SET", "HUB_FORK"],
