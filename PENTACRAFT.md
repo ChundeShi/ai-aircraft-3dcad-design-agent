@@ -6,10 +6,13 @@ Aircraft-engineering fork of
 
 This repository carries the deterministic FreeCAD design agent as used by the
 **Pentacraft** 1-seater ultralight programme. Programme mass ceilings, budgets
-and all design values are **private by policy** — they live in the programme's
-local sizing registry and decision log and are never published in this public
-tool repository. Programme-specific adaptations are layered on top
-of unmodified upstream code.
+and design values are shown **by reference** (the product-family file cites the
+sizing registry and decision log rather than asserting REGULATED/DERIVED values
+itself — a tool-design principle, not a confidentiality mandate: per Governor
+ruling 2026-12-05 this repository is an open tool and is not treated as
+confidential). Enriching these docs with the referenced values is at the
+primary engineer's discretion. Programme-specific adaptations are layered on
+top of unmodified upstream code.
 
 ## Relationship to upstream
 
