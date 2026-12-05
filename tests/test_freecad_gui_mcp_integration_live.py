@@ -188,6 +188,17 @@ def test_clean_checkout_evidence_preserves_two_upstream_versions(
     }
 
 
+def test_clean_checkout_ignores_transport_url_rewrites(
+    tmp_path: Path, monkeypatch
+) -> None:
+    env = _fake_live_environment(tmp_path, monkeypatch)
+    _git(env.checkout, "config", "url.git@github.com:.insteadOf", "https://github.com/")
+
+    evidence = live.assert_clean_checkout(env)
+
+    assert evidence.commit == live.APPROVED_COMMIT
+
+
 @pytest.mark.parametrize("dirty_kind", ["tracked", "untracked"])
 def test_clean_checkout_rejects_dirty_or_untracked_files(
     tmp_path: Path, monkeypatch, dirty_kind: str

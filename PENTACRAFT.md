@@ -154,6 +154,14 @@ contract is rejected as a different intent. Tests:
 `tests/test_design_session_gates.py` (pinned/confirmed, missing, drift) and
 `tests/test_design_session.py` (unsafe path, duplicates, identity).
 
+Provenance robustness fix (same tool lane): the approved-upstream preflight now
+compares the **stored** `remote.origin.url` instead of `git remote get-url`.
+The latter applies `url.*.insteadOf` transport rewrites from any config scope,
+so a developer who maps `https://github.com/` to SSH failed the assertion even
+on a genuine checkout. Content is still pinned by the approved commit SHA and
+audited hashes. Regression test:
+`test_clean_checkout_ignores_transport_url_rewrites`.
+
 Blade limit station rule (Amendment 1 §7.4): the BLADE_L/R booked ceiling
 (value programme-private) is a booked
 ceiling, never quotable as available mass; the fold-in DEC draft

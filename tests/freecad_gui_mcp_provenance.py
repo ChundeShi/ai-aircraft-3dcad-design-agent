@@ -103,7 +103,11 @@ def assert_clean_checkout(
     committed_lock_version: str = COMMITTED_LOCK_VERSION,
     audited_sha256: Mapping[str, str] = AUDITED_SHA256,
 ) -> UpstreamEvidence:
-    remote = _git(checkout, "remote", "get-url", "origin")
+    remote = _git(checkout, "config", "--get", "remote.origin.url")
+    # The stored URL is the checkout's declared identity. `git remote get-url`
+    # applies url.*.insteadOf transport rewrites from any config scope (e.g. a
+    # developer using SSH for github.com), which must not change provenance:
+    # the fetched content is pinned by the commit SHA and audited hashes below.
     if remote.rstrip("/") != approved_remote.rstrip("/"):
         raise AssertionError("external checkout origin is not the approved upstream")
     head = _git(checkout, "rev-parse", "HEAD")
