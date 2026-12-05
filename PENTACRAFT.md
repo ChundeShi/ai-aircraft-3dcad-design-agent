@@ -108,8 +108,11 @@ the rule is alignment, not novelty.
 
 Second rule, same source: work is delegated to the agent as **contracts, not
 prompts** — a named input artifact, a named output artifact, and a verifiable
-check. The design session already enforces this for model/gate legs; a
-drawing-delivery leg would need the same three fields before it is wired.
+check. The design session now wires the output half as well: `start(...,
+deliverables=[{"name", "relative_path"}])` declares the contract, recording pins
+each artifact's SHA-256 (a missing artifact is recorded, never silently
+ignored), and final confirmation refuses a missing or drifted deliverable.
+Recording never blocks; confirmation does — the same split as the gates.
 
 ## DEC-068 §5 correction round (2026-12-04)
 
@@ -139,6 +142,17 @@ the tool lane; all six implemented in this commit:
    governing DEC in the commit message.
 6. Resource-script pins re-pinned for both edited scripts
    (test_freecad_packaging.py EXPECTED_SCRIPTS).
+
+Declared-deliverables leg (added after DEC-070, not part of the six
+corrections): `design_start` accepts `deliverables_json` — a list of
+`{name, relative_path}` output artifacts declared as part of the design intent.
+Recording pins each artifact's SHA-256 and records a missing one as `missing`
+(recording never blocks). Final confirmation refuses a missing or drifted
+artifact. Absent the declaration, nothing changes for existing sessions; the
+declaration participates in session identity, so resuming with a different
+contract is rejected as a different intent. Tests:
+`tests/test_design_session_gates.py` (pinned/confirmed, missing, drift) and
+`tests/test_design_session.py` (unsafe path, duplicates, identity).
 
 Blade limit station rule (Amendment 1 §7.4): the BLADE_L/R booked ceiling
 (value programme-private) is a booked

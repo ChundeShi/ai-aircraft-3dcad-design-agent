@@ -435,3 +435,35 @@ def test_changed_model_invalidates_a_completed_session(tmp_path: Path) -> None:
 
     assert state["model_status"] == "needs_attention"
     assert state["validation"]["status"] == "stale"
+
+
+@pytest.mark.parametrize(
+    "deliverables",
+    [
+        [{"name": "drawing", "relative_path": "/etc/passwd"}],
+        [{"name": "drawing", "relative_path": "../escape.pdf"}],
+        [
+            {"name": "drawing", "relative_path": "output/a.pdf"},
+            {"name": "drawing", "relative_path": "output/b.pdf"},
+        ],
+        [
+            {"name": "a", "relative_path": "output/a.pdf"},
+            {"name": "b", "relative_path": "output/a.pdf"},
+        ],
+    ],
+)
+def test_deliverable_contract_rejects_unsafe_or_duplicate_declarations(
+    tmp_path: Path, deliverables: list[dict[str, str]]
+) -> None:
+    service = _service(tmp_path)
+
+    with pytest.raises(ValueError):
+        _start(service, deliverables=deliverables)
+
+
+def test_deliverable_contract_is_part_of_the_design_intent(tmp_path: Path) -> None:
+    service = _service(tmp_path)
+    _start(service, deliverables=[{"name": "drawing", "relative_path": "output/a.pdf"}])
+
+    with pytest.raises(ValueError, match="different design intent"):
+        _start(service, deliverables=[{"name": "other", "relative_path": "output/b.pdf"}])

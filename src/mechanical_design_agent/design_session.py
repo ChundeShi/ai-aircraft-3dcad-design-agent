@@ -94,6 +94,56 @@ def _shape_free_fcstd(contents: bytes, *, allow_design_audit: bool = False) -> b
                  or (shapes[0][0].get("file") == "DesignAudit.Shape.brp" and empty_audit_shape)))
 
 
+def _deliverable_contract(state: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
+    block = state.get("deliverables")
+    if not isinstance(block, Mapping):
+        return ()
+    contract = block.get("contract")
+    if not isinstance(contract, Sequence):
+        return ()
+    return tuple(
+        (str(item.get("name")), str(item.get("relative_path")))
+        for item in contract
+        if isinstance(item, Mapping)
+    )
+
+
+def _normalise_deliverables(raw: object) -> list[dict[str, str]]:
+    """Validate an optional declared-deliverables contract.
+
+    A deliverable is the output half of a delegated contract: a name and a
+    session-relative path. The verifiable check is existence plus a pinned
+    SHA-256 re-checked at confirmation (drift refuses the confirmation).
+    """
+    if raw is None:
+        return []
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence):
+        raise ValueError("deliverables must be a sequence of objects")
+    names: set[str] = set()
+    paths: set[str] = set()
+    normalised: list[dict[str, str]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            raise ValueError("each deliverable must be an object")
+        name = item.get("name")
+        relative = item.get("relative_path")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("deliverable name must be a nonblank string")
+        if not isinstance(relative, str) or not relative.strip():
+            raise ValueError("deliverable relative_path must be a nonblank string")
+        path = Path(relative.strip())
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError("deliverable relative_path must stay inside the session")
+        if name.strip() in names:
+            raise ValueError("deliverable names must be unique")
+        if path.as_posix() in paths:
+            raise ValueError("deliverable paths must be unique")
+        names.add(name.strip())
+        paths.add(path.as_posix())
+        normalised.append({"name": name.strip(), "relative_path": path.as_posix()})
+    return normalised
+
+
 def _session_identity(state: Mapping[str, Any]) -> tuple[object, ...]:
     return (
         state.get("design_id"),
@@ -104,6 +154,7 @@ def _session_identity(state: Mapping[str, Any]) -> tuple[object, ...]:
         (state.get("direction_approval") or {}).get("state")
         if isinstance(state.get("direction_approval"), Mapping)
         else None,
+        _deliverable_contract(state),
     )
 
 
@@ -273,6 +324,7 @@ class DesignSessionService:
         proposal_summary: str,
         approval_text: str,
         source_path: str | None = None,
+        deliverables: Sequence[Mapping[str, Any]] | None = None,
     ) -> dict[str, object]:
         approval_state = classify_approval(approval_text)
         if approval_state != APPROVE:
@@ -295,6 +347,7 @@ class DesignSessionService:
             raise ValueError("proposal_summary must be a nonblank string")
         if model_classification == "existing_model" and not source_path:
             raise ValueError("existing_model requires source_path")
+        deliverable_contract = _normalise_deliverables(deliverables)
 
         intended = {
             "design_id": normalized_id,
@@ -306,6 +359,7 @@ class DesignSessionService:
                 "state": APPROVE,
                 "text": approval_text.strip(),
             },
+            "deliverables": {"contract": deliverable_contract},
         }
         designs_root = self._ensure_root()
         final = designs_root / normalized_id
@@ -348,6 +402,11 @@ class DesignSessionService:
                 state = {
                     "schema_version": _SESSION_SCHEMA,
                     **intended,
+                    "deliverables": {
+                        "status": "not_recorded",
+                        "contract": deliverable_contract,
+                        "records": [],
+                    },
                     "model_status": "approved",
                     "knowledge": {
                         "status": "not_executed",
@@ -698,6 +757,23 @@ class DesignSessionService:
             not path.is_file() or path.stat().st_size <= 0 for path in evidence
         ):
             raise ValueError("final confirmation evidence is incomplete")
+        block = state.get("deliverables")
+        if isinstance(block, Mapping) and block.get("contract"):
+            for record in block.get("records") or []:
+                path = self._inside(
+                    root,
+                    str(record.get("relative_path", "")),
+                    "deliverable",
+                    allow_missing_leaf=True,
+                )
+                if not record.get("sha256") or not path.is_file():
+                    raise ValueError(
+                        "final confirmation requires every declared deliverable"
+                    )
+                if file_sha256(path) != record["sha256"]:
+                    raise ValueError(
+                        "final confirmation requires unchanged deliverables"
+                    )
         self._require_gates_passable(root, state, design_id=design_id)
         return model_read.sha256
 
@@ -1084,6 +1160,47 @@ class DesignSessionService:
             )
         return gates
 
+    def _pin_deliverables(
+        self, root: Path, state: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Pin every declared deliverable to its current content hash.
+
+        Recording never blocks on a missing deliverable (same philosophy as the
+        programme gates: record the outcome as evidence, refuse at
+        confirmation). A missing artifact is recorded with status "missing".
+        """
+        block = state.get("deliverables")
+        if not isinstance(block, dict):
+            block = {"status": "not_recorded", "contract": [], "records": []}
+        contract = block.get("contract") or []
+        records: list[dict[str, Any]] = []
+        for item in contract:
+            path = self._inside(
+                root,
+                str(item["relative_path"]),
+                "deliverable path",
+                allow_missing_leaf=True,
+            )
+            delivered = path.is_file() and path.stat().st_size > 0
+            records.append(
+                {
+                    "name": item["name"],
+                    "relative_path": item["relative_path"],
+                    "sha256": file_sha256(path) if delivered else None,
+                    "status": "delivered" if delivered else "missing",
+                }
+            )
+        block["records"] = records
+        block["status"] = (
+            "not_declared"
+            if not contract
+            else "delivered"
+            if records and all(item["status"] == "delivered" for item in records)
+            else "missing"
+        )
+        state["deliverables"] = block
+        return block
+
     def record_result(
         self,
         *,
@@ -1135,6 +1252,7 @@ class DesignSessionService:
                 root, model, model_read.sha256, design_id=design_id
             )
             state["validation"]["programme_gates"] = gates
+            deliverables = self._pin_deliverables(root, state)
             state["final_confirmation"] = {
                 "state": "not_confirmed",
                 "text": None,
@@ -1156,6 +1274,7 @@ class DesignSessionService:
                 "working_sha256": model_read.sha256,
                 "validation_status": validation_status,
                 "programme_gates": gates,
+                "deliverables": deliverables["records"],
                 "warning": warning,
             }
 

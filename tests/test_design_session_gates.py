@@ -480,3 +480,61 @@ def test_selector_missing_mapped_file_fails_the_record(tmp_path: Path) -> None:
     _start(service)
     with pytest.raises(RuntimeError, match="missing file"):
         _record(service, tmp_path)
+
+
+def _start_with_deliverable(service: DesignSessionService, relative_path: str) -> None:
+    service.start(
+        design_id="gated-carrier",
+        title="Gated Carrier",
+        model_classification="new_design",
+        requirements={"capacity": 1},
+        proposal_summary="deliverable contract fixture",
+        approval_text="同意",
+        deliverables=[{"name": "drawing-package", "relative_path": relative_path}],
+    )
+
+
+def test_declared_deliverable_is_pinned_and_confirmed(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    service = _service(tmp_path, fixture)
+    _start_with_deliverable(service, "output/drawing-package.pdf")
+    root = tmp_path / "designs" / "gated-carrier"
+    (root / "output" / "drawing-package.pdf").write_bytes(b"%PDF-1.4 drawing")
+
+    result = _record(service, tmp_path)
+
+    assert result["deliverables"] == [
+        {
+            "name": "drawing-package",
+            "relative_path": "output/drawing-package.pdf",
+            "sha256": file_sha256(root / "output" / "drawing-package.pdf"),
+            "status": "delivered",
+        }
+    ]
+    confirmation = service.confirm(design_id="gated-carrier", confirmation_text="同意")
+    assert confirmation["status"] == "confirmed"
+
+
+def test_missing_declared_deliverable_blocks_confirmation(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    service = _service(tmp_path, fixture)
+    _start_with_deliverable(service, "output/absent.pdf")
+
+    result = _record(service, tmp_path)
+
+    assert result["deliverables"][0]["status"] == "missing"
+    with pytest.raises(ValueError, match="every declared deliverable"):
+        service.confirm(design_id="gated-carrier", confirmation_text="同意")
+
+
+def test_changed_deliverable_blocks_confirmation(tmp_path: Path) -> None:
+    fixture = GateFixture(tmp_path)
+    service = _service(tmp_path, fixture)
+    _start_with_deliverable(service, "output/drawing-package.pdf")
+    delivered = tmp_path / "designs" / "gated-carrier" / "output" / "drawing-package.pdf"
+    delivered.write_bytes(b"%PDF-1.4 drawing")
+    _record(service, tmp_path)
+    delivered.write_bytes(b"%PDF-1.4 revised drawing")
+
+    with pytest.raises(ValueError, match="unchanged deliverables"):
+        service.confirm(design_id="gated-carrier", confirmation_text="同意")

@@ -289,8 +289,12 @@ def create_mcp(
         proposal_summary: str,
         approval_text: str,
         source_path: str = "",
+        deliverables_json: str = "[]",
     ) -> str:
         """Start or resume a design after natural-language direction approval."""
+        deliverables = _array(deliverables_json, "deliverables_json")
+        if not all(isinstance(item, dict) for item in deliverables):
+            raise ValueError("deliverables_json must contain objects")
         return _tool_call(
             lambda: get_design().start(
                 design_id=design_id,
@@ -300,6 +304,7 @@ def create_mcp(
                 proposal_summary=proposal_summary,
                 approval_text=approval_text,
                 source_path=source_path or None,
+                deliverables=deliverables,
             )
         )
 

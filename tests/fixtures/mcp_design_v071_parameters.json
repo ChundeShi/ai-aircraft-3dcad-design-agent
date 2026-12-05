@@ -117,6 +117,11 @@
         "title": "Approval Text",
         "type": "string"
       },
+      "deliverables_json": {
+        "default": "[]",
+        "title": "Deliverables Json",
+        "type": "string"
+      },
       "design_id": {
         "title": "Design Id",
         "type": "string"
