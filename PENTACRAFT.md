@@ -93,6 +93,24 @@ see the companion repository [ChundeShi/EE](https://github.com/ChundeShi/EE)
 agent is an execution/evidence lane; sizing, mass ledger and regulatory checks
 remain authoritative in the programme's sizing registry and `verify_chain`.
 
+### Surrogate coverage rule (design rule, not yet implemented)
+
+No predictive/ML surrogate may enter the analysis chain without an explicit
+**coverage envelope** — the DOE domain or historical-simulation range it was
+fitted on — recorded with the surrogate. A query outside that envelope must be
+**refused**, not extrapolated, matching the fail-closed semantics of the
+programme gates. Two consequences worth stating now, before any surrogate is
+proposed: (i) deterministic analyses stay the default and the only admissible
+evidence; (ii) a surrogate may shorten a study loop but may never stand in for
+a gate verdict. Industrial practice already treats model coverage as a marketed
+caveat (e.g. SimScale Physics AI predicting "within the model's coverage"), so
+the rule is alignment, not novelty.
+
+Second rule, same source: work is delegated to the agent as **contracts, not
+prompts** — a named input artifact, a named output artifact, and a verifiable
+check. The design session already enforces this for model/gate legs; a
+drawing-delivery leg would need the same three fields before it is wired.
+
 ## DEC-068 §5 correction round (2026-12-04)
 
 Primary-engineer DEC-068 ("programme gates ratified") + Amendment 1 audited the
